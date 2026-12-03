@@ -3,10 +3,14 @@ Guía de KeyFox y del centro de aplicaciones
 La sección de i3 describe la versión B. La versión A usa Hyprland.
 
 PARA EMPEZAR
-Pulsa y suelta Windows para abrir Inicio abajo a la izquierda. Escribe "ajustes",
+Pulsa y suelta Windows para abrir Inicio en el centro de la pantalla. Escribe "ajustes",
 "instalar" o el nombre de una aplicación. Usa las flechas, Enter para abrir
 y Esc para cerrar. Windows + D también abre Inicio. En "Sonido de KeyFox"
-puedes activar el tono de bienvenida. El ajuste inicial es silencio.
+puedes activar el tono opcional de la terminal. Al entrar al escritorio oirás
+«Bienvenido, hacker». En VirtualBox activa la salida de audio de la máquina.
+
+Mantén Alt pulsada y toca Tab para recorrer las ventanas abiertas. Al soltar
+Alt pasas a la elegida. Alt + Mayús + Tab recorre la lista en sentido inverso.
 
 Pulsa Windows + Enter para abrir KeyFox. Escribe estas líneas una por una.
 Pulsa Enter al final de cada línea.

@@ -9,7 +9,7 @@
     dim: #acb8ce;
 }
 window {
-    location: south west; anchor: south west; x-offset: 12px; y-offset: -34px;
+    location: center; anchor: center; x-offset: 0px; y-offset: 0px;
     width: 435px; background-color: @base; border: 1px; border-color: #41536c;
     border-radius: 12px;
 }
@@ -34,5 +34,5 @@ textbox-pie {
     text-color: @dim;
     expand: false;
 }
-@media (max-width: 510) { window { width: 92%; x-offset: 2%; } }
+@media (max-width: 510) { window { width: 92%; } }
 @media (max-height: 570) { listview { lines: 4; } mainbox { padding: 10px; spacing: 6px; } }

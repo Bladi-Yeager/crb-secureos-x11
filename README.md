@@ -2,11 +2,11 @@
 Edición B de la distribución de Sistemas Operativos. Utiliza Debian 13 para amd64 y i3 sobre X11. Incluye KeyFox, el centro de aplicaciones y un entorno PHP con MariaDB y PostgreSQL.
 ## Descargar para VirtualBox
 
-[**Descargar la ISO de CRB SecureOS con i3 (1,29 GB)**](https://github.com/Bladi-Yeager/crb-secureos-x11/releases/download/v1.3-i3-panel/CRB-SecureOS-1.3-i3-Panel-amd64.iso)
+[**Descargar la ISO de CRB SecureOS con i3 (1,30 GB)**](https://github.com/Bladi-Yeager/crb-secureos-x11/releases/download/v1.3-i3-sesion/CRB-SecureOS-1.3-i3-Sesion-amd64.iso)
 
 En VirtualBox, crea una máquina de tipo **Debian (64-bit)** y selecciona el archivo descargado como imagen ISO. Si aparece la instalación desatendida, omítela. Inicia la máquina y elige la primera opción de arranque para probar CRB en modo live.
 
-[Ver el menú Inicio](Pruebas/inicio.png) · [Comprobar la descarga con SHA-256](https://github.com/Bladi-Yeager/crb-secureos-x11/releases/download/v1.3-i3-panel/CRB-SecureOS-1.3-i3-Panel-amd64.iso.sha256)
+[Ver el menú Inicio](Pruebas/inicio.png) · [Comprobar la descarga con SHA-256](https://github.com/Bladi-Yeager/crb-secureos-x11/releases/download/v1.3-i3-sesion/CRB-SecureOS-1.3-i3-Sesion-amd64.iso.sha256)
 
 ## Construir la ISO
 En Debian 13, con conexión a Internet y espacio de trabajo en un sistema de archivos Linux:
@@ -17,7 +17,11 @@ sha256sum -c CRB-SecureOS-1.3-B-X11-amd64.iso.sha256
 ```
 La suma del repositorio corresponde al medio original de entrega. Cada construcción guarda su propia suma junto a la ISO.
 ## Probar el escritorio
-Pulsa Windows y escribe **ajustes** o **instalar** en el menú inferior. Usa las flechas para elegir, Enter para abrir y Esc para cerrar. Windows + D también abre Inicio. Busca **Sonido de KeyFox** para activar el tono opcional.
+Pulsa Windows y escribe **ajustes** o **instalar** en el menú centrado. Usa las flechas para elegir, Enter para abrir y Esc para cerrar. Windows + D también abre Inicio. Busca **Sonido de KeyFox** para activar el tono opcional.
+
+Mantén **Alt** y pulsa **Tab** para recorrer las ventanas. Suelta **Alt** para ir a la elegida. **Mayús + Tab** retrocede mientras mantienes Alt.
+
+Al entrar en i3 se oye «Bienvenido, hacker». El saludo se reproduce desde un WAV incluido en la ISO. En VirtualBox, habilita la salida de audio de la máquina.
 
 Windows + Enter abre KeyFox. Windows + A abre el catálogo. Desde una terminal, `crb-verificar` comprueba los servicios web.
 [Servicios en disco](Pruebas/servicios.png) · [Persistencia tras reiniciar](Pruebas/persistencia.png)

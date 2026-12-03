@@ -5,6 +5,7 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 from array import array
 from ctypes import CDLL, POINTER, byref, c_char_p, c_int, c_long, c_uint, c_void_p
 from pathlib import Path
@@ -99,6 +100,22 @@ def main():
     action = sys.argv[1] if len(sys.argv) > 1 else "inicio"
     if action == "tecla":
         key_listener()
+    elif action == "ventanas":
+        os.execlp("alttab", "alttab", "-w", "1", "-d", "2", "-vp", "focus",
+                  "-t", "152x96", "-i", "38x38", "-bg", "#101424",
+                  "-fg", "#eaf1ff", "-frame", "#83e4c1", "-inact", "#41536c")
+    elif action == "bienvenida":
+        # Algunas tarjetas virtuales terminan de registrarse después de iniciar X11.
+        for attempt in range(5):
+            result = subprocess.run(["aplay", "-q", str(SHARE / "bienvenida.wav")],
+                                    capture_output=True, env={**os.environ, "LC_ALL": "C"})
+            if result.returncode == 0:
+                subprocess.run(["logger", "-t", "crb-inicio", "Saludo reproducido"], check=False)
+                break
+            if b"audio open error" not in result.stderr or attempt == 4:
+                sys.stderr.buffer.write(result.stderr)
+                raise SystemExit(result.returncode)
+            time.sleep(0.5)
     elif action == "tono":
         sound()
     elif action == "sonido":

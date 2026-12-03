@@ -58,6 +58,11 @@ def migrate(config, launcher):
     cursor = "exec --no-startup-id " + str(Path(launcher).with_name("crb-cursor"))
     if cursor not in lines:
         lines.append(cursor)
+    # i3 ejecuta estas acciones al iniciar una sesión, una sola vez.
+    for action in ("ventanas", "bienvenida"):
+        command = "exec --no-startup-id " + launcher + " " + action
+        if command not in lines:
+            lines.append(command)
     new = "\n".join(lines) + "\n"
     if new == original:
         return
@@ -95,6 +100,7 @@ def install(root=None):
     for name in ("crb-panel", "crb-archivos", "crb-cursor"):
         copy(name, prefix / "bin" / name, 0o755)
     copy("inicio.rasi", data / "crb-inicio/inicio.rasi", 0o644)
+    copy("bienvenida.wav", data / "crb-inicio/bienvenida.wav", 0o644)
     copy("keyfox.fish", config / "fish/conf.d/crb-inicio.fish", 0o644)
     if root is not None:
         # Fish carga vendor_conf.d también para cuentas que ya tienen su propio perfil.
