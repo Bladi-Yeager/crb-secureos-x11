@@ -11,13 +11,14 @@ from pathlib import Path
 SOURCE = Path(__file__).resolve().parent
 ENTRIES = (
     ("crb-inicio-ajustes", "Ajustes del sistema", "Configurar pantalla, red y teclado", "preferences-system", "@ ajustes", "ajustes;configuración;resolución;pantalla;teclado;preferencias;", ""),
-    ("crb-aplicaciones", "Centro de aplicaciones", "Elegir, instalar y abrir programas por lotes", "system-software-install", "@ centro", "instalar;instalador;descargas;paquetes;programas;tienda;", ""),
-    ("crb-inicio-keyfox", "KeyFox", "Abrir la terminal de CRB", "utilities-terminal", "terminal-crb", "terminal;consola;fish;shell;", "terminal-crb"),
+    ("crb-aplicaciones", "Centro de aplicaciones", "Elegir, instalar y abrir programas por lotes", "crb-centro", "@ centro", "instalar;instalador;descargas;paquetes;programas;tienda;", ""),
+    ("crb-inicio-keyfox", "KeyFox", "Abrir la terminal de CRB", "crb-keyfox", "terminal-crb", "terminal;consola;fish;shell;", "terminal-crb"),
     ("crb-inicio-red", "Red y conexiones", "Gestionar las conexiones en la terminal", "network-workgroup", "terminal-crb -e nmtui", "wifi;wi-fi;internet;ethernet;redes;", "nmtui"),
     ("crb-inicio-sonido", "Sonido de KeyFox", "Elegir un tono de bienvenida o silencio", "audio-volume-medium", "@ sonido", "audio;volumen;efectos;sonidos;silencio;", ""),
     ("crb-inicio-aula", "Aula CRB", "Abrir la guía de prácticas", "accessories-text-editor", "terminal-crb -e crb-aula", "clases;ejercicios;prácticas;guía;", "crb-aula"),
     ("crb-inicio-nano", "Editor Nano", "Editar un archivo desde el teclado", "accessories-text-editor", "terminal-crb -e nano", "texto;notas;escribir;", "nano"),
-    ("crb-inicio-archivos", "Archivos con Yazi", "Explorar carpetas desde la terminal", "system-file-manager", "terminal-crb -e yazi", "carpetas;documentos;explorador;ficheros;", "yazi"),
+    ("crb-inicio-archivos", "Archivos CRB", "Explorar carpetas y leer archivos", "crb-archivos", "@ archivos", "carpetas;documentos;explorador;ficheros;", ""),
+    ("crb-inicio-panel", "Panel de control", "RAM, CPU, disco y versión del sistema", "crb-panel", "@ panel", "recursos;estado;memoria;procesador;almacenamiento;control;", ""),
     ("crb-inicio-htop", "Procesos con htop", "Consultar programas en ejecución", "utilities-system-monitor", "terminal-crb -e htop", "procesos;memoria;rendimiento;", "htop"),
     ("crb-inicio-ncdu", "Uso de disco con ncdu", "Revisar el espacio de la carpeta personal", "drive-harddisk", "terminal-crb -e ncdu", "disco;espacio;almacenamiento;", "ncdu"),
 )
@@ -51,6 +52,12 @@ def migrate(config, launcher):
     autostart = "exec --no-startup-id " + launcher + " tecla"
     if autostart not in lines:
         lines.append(autostart)
+    for key, action in (("$mod+e", "archivos"), ("$mod+p", "panel")):
+        if not any(re.match(r"^\s*bindsym\s+(?:--\S+\s+)*" + re.escape(key) + r"\s", line, re.I) for line in lines):
+            lines.append("bindsym " + key + suffix + " " + action)
+    cursor = "exec --no-startup-id " + str(Path(launcher).with_name("crb-cursor"))
+    if cursor not in lines:
+        lines.append(cursor)
     new = "\n".join(lines) + "\n"
     if new == original:
         return
@@ -85,6 +92,8 @@ def install(root=None):
     launch = str(prefix / "bin/crb-inicio") if root is None else "/usr/local/bin/crb-inicio"
     target = prefix / "bin/crb-inicio"
     copy("crb-inicio", target, 0o755)
+    for name in ("crb-panel", "crb-archivos", "crb-cursor"):
+        copy(name, prefix / "bin" / name, 0o755)
     copy("inicio.rasi", data / "crb-inicio/inicio.rasi", 0o644)
     copy("keyfox.fish", config / "fish/conf.d/crb-inicio.fish", 0o644)
     if root is not None:
@@ -123,6 +132,15 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if args.migrar:
         migrate(args.migrar, "/usr/local/bin/crb-inicio")
+        apps = Path.home() / ".local/share/applications"
+        for app_id, *_ in ENTRIES:
+            local = apps / (app_id + ".desktop")
+            system = Path("/usr/local/share/applications") / local.name
+            if local.is_file() and not local.is_symlink() and system.is_file():
+                data = local.read_text()
+                if "\nIcon=" + str(Path.home() / ".local/share/crb-inicio/iconos/") in data:
+                    if data != system.read_text():
+                        shutil.copyfile(system, local)
     elif args.raiz:
         root = args.raiz.resolve()
         if root == Path("/") or not (root/"var/lib/dpkg/status").is_file():

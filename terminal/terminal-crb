@@ -2,6 +2,11 @@
 if [ "$#" -eq 0 ]; then
     set -- -e /usr/bin/fish
 fi
-exec xterm -u8 -fa 'DejaVu Sans Mono,Symbola' -fs 12 \
+face='DejaVu Sans Mono,Symbola'
+if [ -r /usr/share/fonts/truetype/crb/CRBPictogramas.ttf ]; then
+    face='KeyFox Mono,Symbola'
+    export CRB_ICONOS=1
+fi
+exec xterm -u8 -fa "$face" -fs 12 \
     -xrm 'XTerm*color4: #81c4dc' -xrm 'XTerm*color12: #a4d6e8' \
     -bg '#101d28' -fg '#edf5f4' -cr '#83d9bc' -title 'KeyFox' "$@"

@@ -9,6 +9,7 @@ import tempfile
 import unicodedata
 from pathlib import Path
 
+from selector import SIMBOLOS, elegir_por_iconos, selector_disponible
 from lanzar import PROGRAMAS, abrir, con_escritorio
 
 DATOS = Path("/usr/share/crb-centro/catalogo.tsv")
@@ -166,7 +167,8 @@ class Centro:
                 estado = "Instalada" if instalada else ("Pendiente" if self.modo=="resultado" else ("Elegida" if elegida else "Disponible"))
                 marca = " ✓ " if instalada else ("[x]" if elegida else "[ ]")
             largo=max(12,min(23,ancho-22))
-            linea=f"{marca} {nombre:<{largo}.{largo}} {estado:<13}"
+            simbolo = SIMBOLOS.get(pkg, ("·", "·"))[0 if os.getenv("CRB_ICONOS") == "1" else 1]
+            linea=f"{marca} {simbolo}  {nombre:<{largo}.{largo}} {estado:<13}"
             if ancho-len(linea)>12: linea += "  "+desc
             estilo=self.estilo(4) if idx==self.indice else self.estilo(2 if instalada else 0)
             self.escribir(y0+idx-self.inicio,izq+2,linea.ljust(ancho),estilo,limite=ancho,accion=("fila",idx))
@@ -178,6 +180,8 @@ class Centro:
         y=self.h-3
         if catalogo:
             x=self.boton(y,1,f"Revisar ({len(self.cola)})","revisar",True)
+            if selector_disponible() and self.w >= 62:
+                x=self.boton(y,x,"V Iconos","iconos")
             x=self.boton(y,x,"Buscar","buscar")
             if not apertura:
                 x=self.boton(y,x,"Recuperar","recuperar")
@@ -224,6 +228,13 @@ class Centro:
                 self.modo = "revisar"; self.indice = self.inicio = 0
             else:
                 self.aviso = "Este lote todavía no tiene aplicaciones instaladas."
+        elif accion == "iconos" and selector_disponible():
+            seleccion = elegir_por_iconos(self.filas(), self.actual)
+            if seleccion:
+                aptas = seleccion & self.actual if self.operacion == "abrir" else seleccion - self.actual
+                self.cola.update(aptas)
+                self.aviso = f"{len(self.cola)} en la selección. Enter para revisar." if aptas else "Ya están instaladas. Usa F2 para abrirlas."
+            self.s.clearok(True)
         elif accion=="buscar": self.filtro=True
         elif accion=="limpiar": self.busca=""; self.indice=self.inicio=0
         elif accion=="siguiente": self.accion(("grupo",(self.grupo+1)%len(GRUPOS)))
@@ -345,6 +356,7 @@ class Centro:
                 if tecla==" ": self.marcar()
                 elif tecla in ("\t",curses.KEY_RIGHT): self.accion("siguiente")
                 elif tecla in (curses.KEY_BTAB,curses.KEY_LEFT): self.accion(("grupo",(self.grupo-1)%len(GRUPOS)))
+                elif tecla in ("v","V"): self.accion("iconos")
                 elif tecla=="/": self.accion("buscar")
                 elif tecla == curses.KEY_F2: self.accion("cambiar")
                 elif tecla in ("r","R") and self.operacion == "instalar": self.accion("recuperar")

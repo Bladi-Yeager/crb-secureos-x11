@@ -26,7 +26,7 @@ entry { placeholder: "Aplicaciones y ajustes"; placeholder-color: @dim; }
 listview { lines: 6; columns: 1; fixed-height: true; dynamic: false; spacing: 3px; }
 element { padding: 7px 9px; spacing: 10px; border-radius: 5px; }
 element selected { background-color: @focus; text-color: #ffffff; }
-element-icon { size: 19px; }
+element-icon { size: 29px; }
 element-text { vertical-align: 0.5; text-color: inherit; }
 textbox-pie {
     str: "↑ ↓  Elegir      Enter  Abrir      Esc  Cerrar";

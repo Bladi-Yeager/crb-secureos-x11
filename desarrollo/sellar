@@ -18,11 +18,13 @@ truncate -s0 "$root/etc/resolv.conf"
 install -Dm0755 "$src/desarrollo/crb-instalar" "$root/usr/local/bin/crb-instalar"
 if [[ "$wm" = i3 ]]; then
     # Una imagen semilla anterior puede traer la versión sin empaquetar.
-    if ! chroot "$root" dpkg-query -W -f='${db:Status-Status}' crb-centro 2>/dev/null | grep -qx installed; then
+    version=$(sed -n 's/^Version: //p' "$src/centro/control.deb")
+    if [[ "$(chroot "$root" dpkg-query -W -f='${db:Status-Status} ${Version}' crb-centro 2>/dev/null || true)" != "installed $version" ]]; then
         paquete=$(sh "$src/centro/empaquetar.sh" "$root/tmp")
         chroot "$root" dpkg -i "/tmp/$(basename "$paquete")"
         sh "$src/integrar-centro.sh" "$src/centro" "$root"
     fi
+    install -Dm0755 "$src/terminal/terminal-crb" "$root/usr/local/bin/terminal-crb"
     python3 "$src/desarrollo/inicio/instalar" --raiz "$root"
 fi
 if [[ "$wm" = hyprland ]]; then

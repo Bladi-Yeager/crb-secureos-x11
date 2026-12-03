@@ -1,0 +1,41 @@
+#!/usr/bin/python3
+"""Oculta el puntero durante la sesión X11. XFixes lo restaura al desconectar."""
+import ctypes as C
+import fcntl
+import os
+import signal
+from pathlib import Path
+
+def main():
+    display_name = os.environ["DISPLAY"].replace("/", "_")
+    guard = Path(os.environ["XDG_RUNTIME_DIR"]) / ("crb-cursor-" + display_name)
+    with guard.open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return
+        x = C.CDLL("libX11.so.6")
+        fixes = C.CDLL("libXfixes.so.3")
+        x.XOpenDisplay.argtypes = [C.c_char_p]
+        x.XOpenDisplay.restype = C.c_void_p
+        x.XDefaultRootWindow.argtypes = [C.c_void_p]
+        x.XDefaultRootWindow.restype = C.c_ulong
+        x.XSync.argtypes = [C.c_void_p, C.c_int]
+        x.XConnectionNumber.argtypes = [C.c_void_p]
+        fixes.XFixesQueryVersion.argtypes = [C.c_void_p, C.POINTER(C.c_int), C.POINTER(C.c_int)]
+        fixes.XFixesHideCursor.argtypes = [C.c_void_p, C.c_ulong]
+        display = x.XOpenDisplay(None)
+        if not display:
+            raise SystemExit("No se pudo abrir el escritorio X11.")
+        major, minor = C.c_int(), C.c_int()
+        if not fixes.XFixesQueryVersion(display, C.byref(major), C.byref(minor)) or major.value < 4:
+            raise SystemExit("Se necesita XFixes 4 para ocultar el puntero.")
+        fixes.XFixesHideCursor(display, x.XDefaultRootWindow(display))
+        x.XSync(display, 0)
+        import select
+        poll = select.poll()
+        poll.register(x.XConnectionNumber(display), select.POLLHUP | select.POLLERR)
+        poll.poll()
+
+if __name__ == "__main__":
+    main()

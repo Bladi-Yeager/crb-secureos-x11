@@ -1,0 +1,78 @@
+#!/usr/bin/python3
+"""Panel de recursos para el escritorio i3. Lee las métricas del núcleo Linux."""
+import curses
+import os
+import platform
+import shutil
+import socket
+import time
+from pathlib import Path
+
+
+def cpu():
+    fields = [int(x) for x in Path("/proc/stat").read_text().splitlines()[0].split()[1:9]]
+    return sum(fields), fields[3] + fields[4]
+
+
+def meminfo():
+    fields = {}
+    for line in Path("/proc/meminfo").read_text().splitlines():
+        key, rest = line.split(":", 1)
+        fields[key] = int(rest.split()[0]) * 1024
+    return fields
+
+
+def gib(value):
+    return f"{value / (1024**3):.2f} GiB"
+
+
+def draw(screen):
+    screen.keypad(True)
+    screen.timeout(1000)
+    try:
+        curses.curs_set(0)
+    except curses.error:
+        pass
+    accent = curses.A_BOLD
+    if curses.has_colors():
+        curses.start_color()
+        curses.use_default_colors()
+        curses.init_pair(1, curses.COLOR_CYAN, -1)
+        accent |= curses.color_pair(1)
+    previous = cpu()
+    while True:
+        current = cpu()
+        total = current[0] - previous[0]
+        busy = (100 * (1 - (current[1] - previous[1]) / total)) if total else None
+        previous = current
+        memory = meminfo()
+        used = memory["MemTotal"] - memory["MemAvailable"]
+        uptime = int(float(Path("/proc/uptime").read_text().split()[0]))
+        boot = "Desde la ISO" if Path("/run/live/medium/live").is_dir() else "Desde disco"
+        lines = [("CRB SecureOS   /   Panel de control", accent),
+                 (f"{socket.gethostname()}   ·   {boot}", 0), ("", 0),
+                 ("RECURSOS EN VIVO", accent),
+                 (f"RAM       {gib(used)} en uso de {gib(memory['MemTotal'])}", 0),
+                 (f"CPU       {busy:.0f}% de uso  ·  {os.cpu_count()} CPU lógicas" if busy is not None
+                  else "CPU       Midiendo uso…", 0),
+                 (f"Swap      {gib(memory['SwapTotal'] - memory['SwapFree'])} de {gib(memory['SwapTotal'])}", 0)]
+        for label, path in [("Sistema", "/"), ("Carpeta personal", str(Path.home()))]:
+            disk = shutil.disk_usage(path)
+            lines.append((f"{label:<16}  {gib(disk.free)} libres de {gib(disk.total)}", 0))
+        lines += [("", 0), ("SISTEMA", accent),
+                  (f"Linux {platform.release()}   ·   {platform.machine()}   ·   i3 / X11", 0),
+                  (f"Tiempo encendido   {uptime//86400} d {(uptime//3600)%24:02}:{(uptime//60)%60:02}", 0)]
+        screen.erase()
+        h, w = screen.getmaxyx()
+        for row, (line, style) in enumerate(lines[:max(0, h-2)]):
+            if w > 3:
+                screen.addnstr(row, 1, line, w-3, style)
+        if w > 3 and h > 1:
+            screen.addnstr(h-1, 1, "Q salir   ·   Actualización cada segundo", w-3, curses.A_DIM)
+        screen.refresh()
+        if screen.getch() in (ord("q"), ord("Q"), 27):
+            break
+
+
+if __name__ == "__main__":
+    curses.wrapper(draw)

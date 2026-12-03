@@ -267,3 +267,10 @@ Para volver a aplicar solo el perfil web en el sistema instalado:
 
 MIS APUNTES
 Puedes añadir aquí los comandos que más uses y lo que observaste al probarlos.
+
+Windows + P abre el panel de control con RAM, CPU, disco y tiempo encendido.
+Windows + E abre Archivos CRB. Usa las flechas y Enter para leer un archivo,
+la flecha izquierda para subir de carpeta y el punto para ver archivos ocultos.
+En el centro, V abre las aplicaciones con iconos grandes; Shift + Enter marca
+varias. Enter vuelve al centro para revisar el lote. Q cierra el panel o el visor.
+El puntero se oculta al entrar en i3. El cursor de escritura sigue visible.

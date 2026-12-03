@@ -117,6 +117,10 @@ def main():
         custom = HOME / ".local/lib/crb-movimiento/ajustes"
         cmd = str(custom) if os.access(custom, os.X_OK) else "crb-ajustes"
         os.execlp(cmd, cmd)
+    elif action in ("panel", "archivos"):
+        command = Path(__file__).resolve().with_name("crb-" + action)
+        title = "Panel de control" if action == "panel" else "Archivos CRB"
+        os.execlp("terminal-crb", "terminal-crb", "-title", title, "-e", str(command))
     elif action == "centro":
         # El terminal explícito también sirve con el centro empaquetado o el original.
         cmd = "/usr/bin/crb-aplicaciones"

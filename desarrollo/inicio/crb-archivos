@@ -1,0 +1,149 @@
+#!/usr/bin/python3
+"""Explorador de solo lectura con previsualización de texto y archivos binarios."""
+import curses
+import os
+import stat
+import sys
+from pathlib import Path
+
+LIMIT = 65536
+ENTER = (10, 13, curses.KEY_ENTER, curses.KEY_RIGHT)
+BACK = (8, 127, curses.KEY_BACKSPACE, curses.KEY_LEFT)
+
+
+def safe(s):
+    return "".join(c if c.isprintable() else " " for c in s)
+
+
+def preview(path):
+    # O_NONBLOCK también evita esperar si otro proceso sustituye el fichero por un FIFO.
+    fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
+    with os.fdopen(fd, "rb") as stream:
+        info = os.fstat(stream.fileno())
+        if not stat.S_ISREG(info.st_mode):
+            raise OSError("Solo se pueden leer archivos regulares.")
+        data = stream.read(LIMIT)
+    try:
+        if b"\0" in data:
+            raise UnicodeError
+        from codecs import getincrementaldecoder
+        content = getincrementaldecoder("utf-8-sig")().decode(data, final=info.st_size <= LIMIT)
+        lines = [safe(s.expandtabs(4)) for s in content.splitlines()]
+    except UnicodeError:
+        lines = ["Archivo binario · primeros 256 bytes", ""]
+        for i in range(0, min(len(data), 256), 16):
+            lines.append(f"{i:04x}   {data[i:i+16].hex(' ')}")
+        return lines
+    if info.st_size > LIMIT:
+        lines.append("… Vista previa limitada a 64 KiB")
+    return lines or ["(archivo vacío)"]
+
+
+def entries(path, hidden):
+    result = []
+    with os.scandir(path) as scan:
+        for item in scan:
+            if not hidden and item.name.startswith("."):
+                continue
+            try:
+                directory = item.is_dir()
+            except OSError:
+                directory = False
+            result.append((directory, item.name))
+    return sorted(result, key=lambda pair: (not pair[0], pair[1].casefold(), pair[1]))
+
+
+def show(screen, start):
+    screen.keypad(True)
+    try:
+        curses.curs_set(0)
+    except curses.error:
+        pass
+    accent = curses.A_BOLD
+    if curses.has_colors():
+        curses.start_color()
+        curses.use_default_colors()
+        curses.init_pair(1, curses.COLOR_CYAN, -1)
+        accent |= curses.color_pair(1)
+    path, hidden, index, offset = start, False, 0, 0
+    content, opened, horizontal = None, None, 0
+    status, rows, refresh = "", [], True
+    while True:
+        if refresh:
+            try:
+                rows = entries(path, hidden)
+                status = ""
+            except OSError as exc:
+                rows, status = [], str(exc)
+            index = min(index, max(0, len(rows)-1))
+            refresh = False
+        screen.erase()
+        h, w = screen.getmaxyx()
+        def put(y, s, style=0):
+            if 0 <= y < h and w > 3:
+                try:
+                    screen.addnstr(y, 1, safe(s), w-3, style)
+                except curses.error:
+                    pass
+        put(0, "CRB SecureOS   /   Archivos", accent)
+        put(1, str(opened or path))
+        height = max(1, h-6)
+        if content is None:
+            first = max(0, min(index-height+1, len(rows)-height))
+            for y, (directory, name) in enumerate(rows[first:first+height], 3):
+                selected = first+y-3 == index
+                put(y, ("▸ " if directory else "· ") + name + ("/" if directory else ""),
+                    curses.A_REVERSE if selected else (accent if directory else 0))
+            if not rows:
+                put(3, "Carpeta vacía" if not status else "No se puede listar esta carpeta.")
+            put(h-2, status or f"{len(rows)} elementos   ·   Ocultos {'visibles' if hidden else 'ocultados'}")
+            put(h-1, "↑↓ elegir  Enter abrir  ← subir  . ocultos  R actualizar  Q salir", curses.A_DIM)
+        else:
+            for y, line in enumerate(content[offset:offset+height], 3):
+                put(y, line[horizontal:])
+            put(h-2, f"Línea {offset+1} de {len(content)}")
+            put(h-1, "↑↓ mover  ←→ desplazar  RePág/AvPág  Esc o Q volver", curses.A_DIM)
+        screen.refresh()
+        k = screen.getch()
+        if content is not None:
+            if k in (27, ord("q"), 8, 127, curses.KEY_BACKSPACE):
+                content, opened = None, None
+            elif k in (curses.KEY_LEFT, curses.KEY_RIGHT):
+                horizontal = max(0, min(max(map(len, content)), horizontal + (-8 if k == curses.KEY_LEFT else 8)))
+            elif k in (curses.KEY_DOWN, curses.KEY_UP, curses.KEY_NPAGE, curses.KEY_PPAGE):
+                delta = {curses.KEY_DOWN:1, curses.KEY_UP:-1, curses.KEY_NPAGE:height, curses.KEY_PPAGE:-height}[k]
+                offset = max(0, min(max(0, len(content)-height), offset+delta))
+        elif k in (ord("q"), 27):
+            break
+        elif k in (ord("."), ord("r")):
+            if k == ord("."):
+                hidden = not hidden
+            refresh = True
+        elif k in BACK:
+            child, path = path.name, path.parent
+            try:
+                names = [name for _, name in entries(path, hidden)]
+                index = names.index(child) if child in names else 0
+            except OSError:
+                index = 0
+            refresh = True
+        elif k in ENTER and rows:
+            directory, name = rows[index]
+            chosen = path / name
+            if directory:
+                path, index, refresh = chosen, 0, True
+            else:
+                try:
+                    content = preview(chosen)
+                    opened, offset, horizontal = chosen, 0, 0
+                except OSError as exc:
+                    status = str(exc)
+        elif k in (curses.KEY_DOWN, curses.KEY_UP, curses.KEY_NPAGE, curses.KEY_PPAGE, curses.KEY_HOME, curses.KEY_END):
+            delta = {curses.KEY_DOWN:1, curses.KEY_UP:-1, curses.KEY_NPAGE:height,
+                     curses.KEY_PPAGE:-height, curses.KEY_HOME:-len(rows), curses.KEY_END:len(rows)}[k]
+            index = max(0, min(max(0,len(rows)-1), index+delta))
+
+
+if __name__ == "__main__":
+    start = Path(sys.argv[1]).expanduser().absolute() if len(sys.argv)>1 else Path.home()
+    curses.wrapper(show, start)
