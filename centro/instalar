@@ -39,6 +39,9 @@ def main():
         sys.exit("Elige las aplicaciones desde el catálogo CRB.")
     if os.geteuid() != 0:
         sys.exit("Se necesita autorización de administrador para instalar.")
+    version = Path("/etc/debian_version").read_text().strip().split(".")[0]
+    if version != "13":
+        sys.exit("Este catálogo de instalación requiere Debian 13 (trixie).")
     os.environ["DEBIAN_FRONTEND"] = "noninteractive"
     repos = [
         f"deb [signed-by={DEBIAN_KEY}] https://deb.debian.org/debian trixie main",

@@ -1,0 +1,11 @@
+Package: crb-centro
+Version: 1.0.0
+Architecture: all
+Section: admin
+Priority: optional
+Maintainer: Proyecto CRB SecureOS <crb@localhost>
+Depends: python3 (>= 3.9), apt, dpkg, sudo, less, gnupg, ca-certificates, debian-archive-keyring
+Description: Centro de aplicaciones por lotes para CRB SecureOS y Debian 13
+ Catálogo de terminal en español para buscar, instalar y abrir varias
+ aplicaciones con el teclado. Verifica el estado local con dpkg y realiza
+ las instalaciones mediante APT. Permite recuperar la selección en live.

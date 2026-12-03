@@ -1,0 +1,38 @@
+* {
+    font: "DejaVu Sans 11";
+    background-color: transparent;
+    text-color: #eaf1ff;
+    base: #101424;
+    well: #20283d;
+    focus: #2e405a;
+    mint: #83e4c1;
+    dim: #acb8ce;
+}
+window {
+    location: south west; anchor: south west; x-offset: 12px; y-offset: -34px;
+    width: 435px; background-color: @base; border: 1px; border-color: #41536c;
+    border-radius: 12px;
+}
+mainbox { children: [ "textbox-marca", "inputbar", "listview", "textbox-pie" ]; padding: 17px; spacing: 12px; }
+textbox-marca {
+    str: "CRB SecureOS    /    Inicio";
+    font: "DejaVu Sans Bold 13";
+    text-color: @mint;
+    expand: false;
+}
+inputbar { expand: false; children: [ "prompt", "entry" ]; spacing: 10px; padding: 10px; border-radius: 6px; background-color: @well; }
+prompt { text-color: @mint; }
+entry { placeholder: "Aplicaciones y ajustes"; placeholder-color: @dim; }
+listview { lines: 6; columns: 1; fixed-height: true; dynamic: false; spacing: 3px; }
+element { padding: 7px 9px; spacing: 10px; border-radius: 5px; }
+element selected { background-color: @focus; text-color: #ffffff; }
+element-icon { size: 19px; }
+element-text { vertical-align: 0.5; text-color: inherit; }
+textbox-pie {
+    str: "↑ ↓  Elegir      Enter  Abrir      Esc  Cerrar";
+    font: "DejaVu Sans 9";
+    text-color: @dim;
+    expand: false;
+}
+@media (max-width: 510) { window { width: 92%; x-offset: 2%; } }
+@media (max-height: 570) { listview { lines: 4; } mainbox { padding: 10px; spacing: 6px; } }

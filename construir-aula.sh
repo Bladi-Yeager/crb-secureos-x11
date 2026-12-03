@@ -93,6 +93,7 @@ bash "$src/integrar-aula.sh" "$src/aula" "$inc"
 bash "$src/integrar-terminal.sh" "$src/terminal" "$inc"
 sh "$src/integrar-marca.sh" "$src/identidad" "$inc"
 sh "$src/integrar-barra.sh" "$src/barra" "$inc"
+sh "$src/centro/empaquetar.sh" "$PWD/config/packages.chroot"
 sh "$src/integrar-centro.sh" "$src/centro" "$inc"
 for splash in isolinux/splash.png boot/grub/splash.png; do
     install -Dm0644 "$src/identidad/arranque.png" "config/includes.binary/$splash"

@@ -3,7 +3,7 @@ set -euo pipefail
 d=$(cd "$(dirname "$0")" && pwd)
 case "$1" in
  i3)
-    apt-get -qy --no-install-recommends install lightdm i3-wm xterm
+    apt-get -qy --no-install-recommends install lightdm i3-wm xterm rofi xcape
     test -f /etc/skel/.config/i3/config || install -Dm0644 /etc/i3/config /etc/skel/.config/i3/config
     if ! grep -q 'terminal-crb -e opencode' /etc/skel/.config/i3/config; then
         echo 'bindsym $mod+o exec --no-startup-id terminal-crb -e opencode' >>/etc/skel/.config/i3/config

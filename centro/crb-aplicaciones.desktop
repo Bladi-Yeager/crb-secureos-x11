@@ -1,8 +1,9 @@
 [Desktop Entry]
 Type=Application
 Name=Centro de aplicaciones CRB
-Comment=Seleccionar e instalar varias aplicaciones
-Exec=terminal-crb -e /usr/local/lib/crb-secureos/crb-centro
+Comment=Elegir, instalar y abrir aplicaciones por lotes
+Exec=/usr/bin/crb-aplicaciones
 Icon=system-software-install
 Terminal=false
 Categories=System;PackageManager;
+Keywords=instalar;abrir;aplicaciones;KeyFox;

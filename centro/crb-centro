@@ -9,8 +9,10 @@ import tempfile
 import unicodedata
 from pathlib import Path
 
+from lanzar import PROGRAMAS, abrir, con_escritorio
+
 DATOS = Path("/usr/share/crb-centro/catalogo.tsv")
-INSTALADOR = "/usr/local/lib/crb-secureos/instalar-apps"
+INSTALADOR = "/usr/lib/crb-centro/instalar-apps"
 ESTADO = Path(os.getenv("XDG_STATE_HOME") or Path.home()/".local/state")/"crb-centro"
 CAT = [linea.split("\t") for linea in DATOS.read_text().splitlines()]
 NOMBRES = {p: n for p, n, _, _ in CAT}
@@ -42,7 +44,10 @@ class Centro:
     def __init__(self, pantalla):
         self.s = pantalla
         self.actual = instaladas()
-        self.cola = set()
+        self.operacion = "instalar"
+        self.selecciones = {"instalar": set(), "abrir": set()}
+        self.lanzamientos = {}
+        self.resumen = ""
         self.grupo = 0
         self.busca = ""
         self.indice = self.inicio = 0
@@ -66,6 +71,10 @@ class Centro:
         try: curses.curs_set(0)
         except curses.error: pass
 
+    @property
+    def cola(self):
+        return self.selecciones[self.operacion]
+
     def estilo(self, n):
         return curses.color_pair(n) if self.color else (curses.A_REVERSE if n in (3,4) else 0)
 
@@ -81,7 +90,7 @@ class Centro:
     def filas(self):
         if self.modo == "resultado": return self.resultado
         if self.modo == "revisar": return [a for a in CAT if a[0] in self.cola]
-        return [a for a in CAT if (self.grupo==0 or a[2]==GRUPOS[self.grupo]) and
+        return [a for a in CAT if (self.operacion == "instalar" or a[0] in self.actual) and (self.grupo==0 or a[2]==GRUPOS[self.grupo]) and
                 (not self.busca or normalizar(self.busca) in normalizar(" ".join(a)))]
 
     def boton(self, y, x, texto, accion, principal=False):
@@ -98,13 +107,20 @@ class Centro:
             return
         catalogo=self.modo=="catalogo"
         revisar=self.modo=="revisar"
-        titulo = "Centro de aplicaciones" if catalogo else ("Revisar instalación" if revisar else "Resultado de la instalación")
+        apertura = self.operacion == "abrir"
+        if catalogo:
+            titulo = "Abrir instaladas" if apertura else "Instalar aplicaciones"
+        elif revisar:
+            titulo = "Revisar apertura" if apertura else "Revisar instalación"
+        else:
+            titulo = "Resultado de apertura" if apertura else "Resultado de instalación"
         self.escribir(0,0,("  CRB  /  "+titulo).ljust(self.w),self.estilo(3)|curses.A_BOLD)
         filas=self.filas()
         if catalogo:
             buscar = (self.busca+"▏" if self.filtro else self.busca) or "nombre o función"
-            self.escribir(2,2,"/ Buscar   "+buscar,self.estilo(1),limite=self.w-16,accion=("buscar",))
-            if self.busca: self.boton(2,self.w-13,"Limpiar","limpiar")
+            self.escribir(2,2,"/ Buscar   "+buscar,self.estilo(1),limite=self.w-37,accion=("buscar",))
+            if self.busca: self.boton(2,self.w-36,"Limpiar","limpiar")
+            self.boton(2, self.w-25, "F2 Instalar apps" if apertura else "F2 Abrir instaladas", "cambiar")
         else:
             self.escribir(2,2,(f"{len(filas)} aplicaciones elegidas" if revisar else self.resumen),curses.A_BOLD)
         izq=0
@@ -119,6 +135,11 @@ class Centro:
         y0=5
         if catalogo:
             self.escribir(4,izq+2,f"{GRUPOS[self.grupo].upper()}   {len(filas)} apps",self.estilo(1)|curses.A_BOLD)
+        elif apertura:
+            if revisar:
+                detalle = ("Las herramientas de terminal se abren en ventanas independientes."
+                           if con_escritorio() else "En consola, cierra cada herramienta para continuar con la siguiente.")
+                self.escribir(3, 2, detalle)
         else:
             self.escribir(3,2,"Se habilitará la fuente oficial de Google para Chrome." if revisar and "google-chrome-stable" in self.cola else "",self.estilo(5))
             if revisar:
@@ -136,8 +157,14 @@ class Centro:
         for idx, (pkg,nombre,grupo,desc) in enumerate(filas[self.inicio:self.inicio+capacidad],self.inicio):
             elegida=pkg in self.cola
             instalada=pkg in self.actual
-            estado="Instalada" if instalada else ("Pendiente" if self.modo=="resultado" else ("En selección" if elegida else "Disponible"))
-            marca=" ✓ " if instalada else ("[x]" if elegida else "[ ]")
+            if apertura:
+                estado = PROGRAMAS[pkg][0]
+                if self.modo == "resultado":
+                    estado = self.lanzamientos[pkg][0]
+                marca = "[x]" if elegida else "[ ]"
+            else:
+                estado = "Instalada" if instalada else ("Pendiente" if self.modo=="resultado" else ("Elegida" if elegida else "Disponible"))
+                marca = " ✓ " if instalada else ("[x]" if elegida else "[ ]")
             largo=max(12,min(23,ancho-22))
             linea=f"{marca} {nombre:<{largo}.{largo}} {estado:<13}"
             if ancho-len(linea)>12: linea += "  "+desc
@@ -145,22 +172,28 @@ class Centro:
             self.escribir(y0+idx-self.inicio,izq+2,linea.ljust(ancho),estilo,limite=ancho,accion=("fila",idx))
         if not filas: self.escribir(y0,izq+2,"Sin coincidencias." if catalogo else "La selección está vacía.")
         msg=self.aviso or (filas[self.indice][3] if filas else "")
+        if apertura and self.modo == "resultado" and filas:
+            msg = self.lanzamientos[filas[self.indice][0]][1] or msg
         self.escribir(self.h-4,2,msg,self.estilo(5 if self.aviso else 1))
         y=self.h-3
         if catalogo:
             x=self.boton(y,1,f"Revisar ({len(self.cola)})","revisar",True)
             x=self.boton(y,x,"Buscar","buscar")
-            x=self.boton(y,x,"Recuperar","recuperar")
+            if not apertura:
+                x=self.boton(y,x,"Recuperar","recuperar")
             self.boton(y,x,"Salir","salir")
             guia="↑↓ navegar · Espacio marcar · Enter revisar · Tab categoría · / buscar · Q salir"
         elif revisar:
-            x=self.boton(y,1,f"Instalar ({len(self.cola)})","instalar",True)
+            texto = "Abrir" if apertura else "Instalar"
+            x=self.boton(y,1,f"{texto} ({len(self.cola)})","confirmar",True)
             self.boton(y,x,"Volver","volver")
-            guia="Enter instalar · Esc volver"
+            guia=f"Enter {texto.lower()} · Esc volver"
         else:
             x=self.boton(y,1,"Catálogo","volver",True)
-            self.boton(y,x,"Registro","registro")
-            guia="Enter catálogo · L registro"
+            if not apertura:
+                x=self.boton(y,x,"Abrir instaladas","abrir_resultado")
+                self.boton(y,x,"Registro","registro")
+            guia="Enter catálogo" if apertura else "A abrir el lote instalado · L registro · Enter catálogo"
         if self.filtro: guia="Escribe para filtrar · Enter aceptar · Esc volver"
         self.escribir(self.h-1,1,guia,curses.A_DIM)
         self.s.refresh()
@@ -175,7 +208,23 @@ class Centro:
                 if self.modo=="catalogo": self.marcar()
             else: self.accion(nombre)
             return
-        if accion=="buscar": self.filtro=True
+        if accion == "cambiar":
+            self.operacion = "instalar" if self.operacion == "abrir" else "abrir"
+            self.actual = instaladas()
+            if self.operacion == "abrir":
+                self.cola.intersection_update(self.actual)
+            else:
+                self.cola.difference_update(self.actual)
+            self.busca = ""; self.grupo = self.indice = self.inicio = 0
+        elif accion == "abrir_resultado":
+            disponibles = {a[0] for a in self.resultado if a[0] in self.actual}
+            if disponibles:
+                self.operacion = "abrir"
+                self.selecciones["abrir"] = disponibles
+                self.modo = "revisar"; self.indice = self.inicio = 0
+            else:
+                self.aviso = "Este lote todavía no tiene aplicaciones instaladas."
+        elif accion=="buscar": self.filtro=True
         elif accion=="limpiar": self.busca=""; self.indice=self.inicio=0
         elif accion=="siguiente": self.accion(("grupo",(self.grupo+1)%len(GRUPOS)))
         elif accion=="recuperar":
@@ -183,9 +232,13 @@ class Centro:
             self.cola.update(faltan)
             self.aviso=f"Se recuperaron {len(faltan)} pendientes de tus instalaciones anteriores." if faltan else "No hay aplicaciones guardadas pendientes."
         elif accion=="revisar":
+            if not self.cola and self.filas():
+                self.marcar()
             if self.cola: self.modo="revisar"; self.indice=self.inicio=0
-            else: self.aviso="Marca una o varias aplicaciones con Espacio o un clic."
-        elif accion=="instalar" and self.modo=="revisar" and self.cola: self.instalar()
+            elif not self.aviso: self.aviso="Marca una o varias aplicaciones con Espacio o un clic."
+        elif accion=="confirmar" and self.modo=="revisar" and self.cola:
+            if self.operacion == "abrir": self.abrir_lote()
+            else: self.instalar()
         elif accion=="volver": self.modo="catalogo"; self.indice=self.inicio=0
         elif accion=="registro" and self.registro:
             curses.endwin()
@@ -197,9 +250,40 @@ class Centro:
         filas=self.filas()
         if not filas: return
         paquete,nombre,_,_=filas[min(self.indice,len(filas)-1)]
-        if paquete in self.actual: self.aviso=nombre+" ya está instalada."
+        if self.operacion=="instalar" and paquete in self.actual: self.aviso=nombre+" ya está instalada. F2 para abrirla."
         elif paquete in self.cola: self.cola.remove(paquete)
         else: self.cola.add(paquete)
+
+    def abrir_lote(self):
+        self.actual = instaladas()
+        self.resultado = [fila for fila in CAT if fila[0] in self.cola]
+        self.lanzamientos = {}
+        en_consola = not con_escritorio()
+        if en_consola:
+            curses.def_prog_mode()
+            curses.endwin()
+        try:
+            for paquete, nombre, _, _ in self.resultado:
+                try:
+                    if paquete not in self.actual:
+                        raise OSError("Ya no figura instalada en dpkg.")
+                    estado = abrir(paquete)
+                    detalle = "Se envió la orden de apertura." if estado == "Solicitada" else "La herramienta terminó."
+                except (OSError, ValueError, KeyboardInterrupt) as error:
+                    estado, detalle = "Pendiente", str(error) or "Apertura interrumpida."
+                self.lanzamientos[paquete] = (estado, detalle)
+                if estado != "Pendiente":
+                    self.cola.discard(paquete)
+        finally:
+            if en_consola:
+                curses.reset_prog_mode()
+                self.s.refresh()
+                self.s.clearok(True)
+        correctas = len(self.resultado) - len(self.cola)
+        etiqueta = "atendidas" if en_consola else "aperturas solicitadas"
+        self.resumen = f"{correctas} {etiqueta} · {len(self.cola)} pendientes"
+        self.modo = "resultado"
+        self.indice = self.inicio = 0
 
     def instalar(self):
         lote=set(self.cola)
@@ -217,7 +301,7 @@ class Centro:
             except (OSError,KeyboardInterrupt) as exc:
                 log.write(str(exc)); codigo=1
         self.actual=instaladas()
-        self.cola=lote-self.actual
+        self.selecciones["instalar"]=lote-self.actual
         self.resultado=[a for a in CAT if a[0] in lote]
         self.resumen=f"{len(lote-self.cola)} instaladas · {len(self.cola)} pendientes"
         self.aviso=("Puedes volver al catálogo y reintentar las pendientes." if self.cola else
@@ -255,15 +339,18 @@ class Centro:
             elif tecla==curses.KEY_NPAGE: self.indice+=self.capacidad
             elif tecla==curses.KEY_PPAGE: self.indice-=self.capacidad
             elif tecla in ("\r","\n",curses.KEY_ENTER):
-                self.accion({"catalogo":"revisar","revisar":"instalar","resultado":"volver"}[self.modo])
+                self.accion({"catalogo":"revisar","revisar":"confirmar","resultado":"volver"}[self.modo])
             elif tecla in ("q","Q","\x1b"): self.accion("salir" if self.modo=="catalogo" else "volver")
             elif self.modo=="catalogo":
                 if tecla==" ": self.marcar()
                 elif tecla in ("\t",curses.KEY_RIGHT): self.accion("siguiente")
                 elif tecla in (curses.KEY_BTAB,curses.KEY_LEFT): self.accion(("grupo",(self.grupo-1)%len(GRUPOS)))
                 elif tecla=="/": self.accion("buscar")
-                elif tecla in ("r","R"): self.accion("recuperar")
-            elif self.modo=="resultado" and tecla in ("l","L"): self.accion("registro")
+                elif tecla == curses.KEY_F2: self.accion("cambiar")
+                elif tecla in ("r","R") and self.operacion == "instalar": self.accion("recuperar")
+            elif self.modo=="resultado" and self.operacion == "instalar":
+                if tecla in ("l","L"): self.accion("registro")
+                elif tecla in ("a","A"): self.accion("abrir_resultado")
 
 if __name__=="__main__":
     locale.setlocale(locale.LC_ALL,"")

@@ -3,6 +3,11 @@ Guía de KeyFox y del centro de aplicaciones
 La sección de i3 describe la versión B. La versión A usa Hyprland.
 
 PARA EMPEZAR
+Pulsa y suelta Windows para abrir Inicio abajo a la izquierda. Escribe "ajustes",
+"instalar" o el nombre de una aplicación. Usa las flechas, Enter para abrir
+y Esc para cerrar. Windows + D también abre Inicio. En "Sonido de KeyFox"
+puedes activar el tono de bienvenida. El ajuste inicial es silencio.
+
 Pulsa Windows + Enter para abrir KeyFox. Escribe estas líneas una por una.
 Pulsa Enter al final de cada línea.
 

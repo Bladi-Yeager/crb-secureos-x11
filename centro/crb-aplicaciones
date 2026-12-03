@@ -1,5 +1,14 @@
 #!/bin/sh
-if [ -t 0 ] && [ -t 1 ]; then
-    exec /usr/local/lib/crb-secureos/crb-centro
+set -eu
+app=/usr/lib/crb-centro/crb-centro
+if [ -t 0 ] && [ -t 1 ]; then exec "$app"; fi
+if [ -n "${WAYLAND_DISPLAY:-}" ] && command -v foot >/dev/null 2>&1; then
+    exec foot --title 'Aplicaciones CRB' -e "$app"
 fi
-exec terminal-crb -e /usr/local/lib/crb-secureos/crb-centro
+for terminal in terminal-crb x-terminal-emulator xterm; do
+    if [ -n "${DISPLAY:-}" ] && command -v "$terminal" >/dev/null 2>&1; then
+        exec "$terminal" -e "$app"
+    fi
+done
+echo 'Abre una terminal y escribe crb-aplicaciones.' >&2
+exit 1

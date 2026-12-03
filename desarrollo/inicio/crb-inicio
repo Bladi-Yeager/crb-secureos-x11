@@ -1,0 +1,138 @@
+#!/usr/bin/python3
+"""Inicio de CRB para la sesión X11 con i3."""
+import math
+import os
+import shutil
+import subprocess
+import sys
+from array import array
+from ctypes import CDLL, POINTER, byref, c_char_p, c_int, c_long, c_uint, c_void_p
+from pathlib import Path
+
+HOME = Path.home()
+CONFIG = Path(os.environ.get("XDG_CONFIG_HOME", HOME / ".config")) / "crb-inicio"
+PRIVATE = HOME / ".local/share/crb-inicio"
+SHARE = PRIVATE if Path(__file__).resolve().is_relative_to(HOME) else Path("/usr/local/share/crb-inicio")
+THEME = str(SHARE / "inicio.rasi")
+MAPPING = "Super_L=Control_L|Shift_L|F12;Super_R=Control_L|Shift_L|F12"
+
+
+def program(name):
+    found = shutil.which(name)
+    if found:
+        return found
+    # En una sesión live antigua se pueden conservar los paquetes en el perfil.
+    import fcntl
+    import tarfile
+    import tempfile
+    archive = PRIVATE / "runtime.tar.xz"
+    if not archive.is_file():
+        raise SystemExit(f"Falta {name} en la sesión i3.")
+    session = Path(os.environ["XDG_RUNTIME_DIR"])
+    unpacked = session / "crb-inicio-runtime"
+    with (session / "crb-inicio-runtime.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if not unpacked.is_dir():
+            staging = Path(tempfile.mkdtemp(dir=session))
+            try:
+                with tarfile.open(archive, "r:xz") as bundle:
+                    bundle.extractall(staging, filter="data")
+                staging.rename(unpacked)
+            finally:
+                if staging.exists():
+                    shutil.rmtree(staging)
+    runtime = unpacked / "usr"
+    local = runtime / "bin" / name
+    if local.is_file():
+        libs = str(runtime / "lib/x86_64-linux-gnu")
+        os.environ["LD_LIBRARY_PATH"] = libs + (":" + os.environ["LD_LIBRARY_PATH"] if os.environ.get("LD_LIBRARY_PATH") else "")
+        return str(local)
+    raise SystemExit(f"Falta {name} en la sesión i3.")
+
+
+def key_listener():
+    import fcntl
+    path = Path(os.environ["XDG_RUNTIME_DIR"]) / ("crb-inicio-tecla-" + os.environ["DISPLAY"].replace("/", "_"))
+    with path.open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        # xcape se independiza antes de devolver el control.
+        current = subprocess.run(["pgrep", "-u", str(os.getuid()), "-x", "xcape"], capture_output=True, text=True)
+        for pid in current.stdout.split():
+            try:
+                proc = Path("/proc") / pid
+                args = (proc / "cmdline").read_bytes().strip(b"\0").split(b"\0")
+                # xcape divide el argumento de su mapa en el propio argv.
+                flat = MAPPING.replace(";", "|").replace("=", "|").encode().split(b"|")
+                same_map = MAPPING.encode() in args or args[-len(flat):] == flat
+                if same_map and ("DISPLAY=" + os.environ["DISPLAY"]).encode() in (proc / "environ").read_bytes().split(b"\0"):
+                    return
+            except (FileNotFoundError, PermissionError):
+                continue
+        subprocess.run([program("xcape"), "-t", "500", "-e", MAPPING], check=True)
+
+
+def sound():
+    # Un tono local breve; funciona también en la ISO sin Internet.
+    rate = 22050
+    frames = array("h")
+    for freq in (494, 740):
+        for i in range(rate // 13):
+            t = i / rate
+            env = min(t / 0.008, 1.0) * max(0, 1 - 13 * t) ** 2
+            frames.append(round(2200 * env * math.sin(2 * math.pi * freq * t)))
+    pcm = c_void_p()
+    alsa = CDLL("libasound.so.2")
+    alsa.snd_pcm_open.argtypes = [POINTER(c_void_p), c_char_p, c_int, c_int]
+    if alsa.snd_pcm_open(byref(pcm), b"default", 0, 0) < 0:
+        return
+    try:
+        alsa.snd_pcm_set_params.argtypes = [c_void_p, c_int, c_int, c_uint, c_uint, c_int, c_uint]
+        if alsa.snd_pcm_set_params(pcm, 2, 3, 1, rate, 1, 80000) == 0:
+            alsa.snd_pcm_writei.argtypes = [c_void_p, c_void_p, c_long]
+            alsa.snd_pcm_writei(pcm, frames.buffer_info()[0], len(frames))
+            alsa.snd_pcm_drain(pcm)
+    finally:
+        alsa.snd_pcm_close(pcm)
+
+
+def main():
+    action = sys.argv[1] if len(sys.argv) > 1 else "inicio"
+    if action == "tecla":
+        key_listener()
+    elif action == "tono":
+        sound()
+    elif action == "sonido":
+        marker = CONFIG / "sonido"
+        choice = subprocess.run([program("rofi"), "-no-config", "-theme", THEME, "-dmenu", "-i",
+            "-theme-str", "listview { lines: 2; }", "-only-match", "-format", "i", "-p", "Sonido", "-selected-row", str(int(marker.is_file()))],
+            input="Silencio\nTono breve al abrir KeyFox\n", text=True, capture_output=True)
+        if choice.returncode == 0:
+            if choice.stdout.strip() == "1":
+                CONFIG.mkdir(parents=True, exist_ok=True)
+                marker.touch()
+                sound()
+            elif choice.stdout.strip() == "0":
+                marker.unlink(missing_ok=True)
+    elif action == "ajustes":
+        custom = HOME / ".local/lib/crb-movimiento/ajustes"
+        cmd = str(custom) if os.access(custom, os.X_OK) else "crb-ajustes"
+        os.execlp(cmd, cmd)
+    elif action == "centro":
+        # El terminal explícito también sirve con el centro empaquetado o el original.
+        cmd = "/usr/bin/crb-aplicaciones"
+        if not os.access(cmd, os.X_OK):
+            cmd = "/usr/local/lib/crb-secureos/crb-centro"
+        os.execlp("terminal-crb", "terminal-crb", "-e", cmd)
+    elif action == "inicio":
+        args = [program("rofi"), "-no-config", "-theme", THEME, "-show", "drun", "-modi", "drun",
+                "-display-drun", "Buscar", "-drun-display-format", "{name}",
+                "-drun-match-fields", "name,generic,exec,keywords,comment,categories", "-normalize-match",
+                "-show-icons", "-icon-theme", "Adwaita", "-terminal", "terminal-crb",
+                "-kb-cancel", "Escape,Control+Shift+F12,Super+d"]
+        os.execv(args[0], args)
+    else:
+        raise SystemExit("Acción de Inicio desconocida.")
+
+
+if __name__ == "__main__":
+    main()

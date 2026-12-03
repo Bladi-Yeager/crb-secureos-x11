@@ -1,0 +1,132 @@
+#!/usr/bin/python3
+"""Instala Inicio en una raíz de construcción o en el perfil de la sesión live."""
+import argparse
+import os
+import re
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
+
+SOURCE = Path(__file__).resolve().parent
+ENTRIES = (
+    ("crb-inicio-ajustes", "Ajustes del sistema", "Configurar pantalla, red y teclado", "preferences-system", "@ ajustes", "ajustes;configuración;resolución;pantalla;teclado;preferencias;", ""),
+    ("crb-aplicaciones", "Centro de aplicaciones", "Elegir, instalar y abrir programas por lotes", "system-software-install", "@ centro", "instalar;instalador;descargas;paquetes;programas;tienda;", ""),
+    ("crb-inicio-keyfox", "KeyFox", "Abrir la terminal de CRB", "utilities-terminal", "terminal-crb", "terminal;consola;fish;shell;", "terminal-crb"),
+    ("crb-inicio-red", "Red y conexiones", "Gestionar las conexiones en la terminal", "network-workgroup", "terminal-crb -e nmtui", "wifi;wi-fi;internet;ethernet;redes;", "nmtui"),
+    ("crb-inicio-sonido", "Sonido de KeyFox", "Elegir un tono de bienvenida o silencio", "audio-volume-medium", "@ sonido", "audio;volumen;efectos;sonidos;silencio;", ""),
+    ("crb-inicio-aula", "Aula CRB", "Abrir la guía de prácticas", "accessories-text-editor", "terminal-crb -e crb-aula", "clases;ejercicios;prácticas;guía;", "crb-aula"),
+    ("crb-inicio-nano", "Editor Nano", "Editar un archivo desde el teclado", "accessories-text-editor", "terminal-crb -e nano", "texto;notas;escribir;", "nano"),
+    ("crb-inicio-archivos", "Archivos con Yazi", "Explorar carpetas desde la terminal", "system-file-manager", "terminal-crb -e yazi", "carpetas;documentos;explorador;ficheros;", "yazi"),
+    ("crb-inicio-htop", "Procesos con htop", "Consultar programas en ejecución", "utilities-system-monitor", "terminal-crb -e htop", "procesos;memoria;rendimiento;", "htop"),
+    ("crb-inicio-ncdu", "Uso de disco con ncdu", "Revisar el espacio de la carpeta personal", "drive-harddisk", "terminal-crb -e ncdu", "disco;espacio;almacenamiento;", "ncdu"),
+)
+
+
+def migrate(config, launcher):
+    if not config.is_file() or config.is_symlink():
+        return
+    original = config.read_text()
+    suffix = " exec --no-startup-id " + launcher
+    lines = original.splitlines()
+    for i, line in enumerate(lines):
+        if re.match(r"^\s*bindsym\s+\$mod\+d\s+exec\s+(?:--no-startup-id\s+)?dmenu_run(?:\s|$)", line):
+            lines[i] = "bindsym $mod+d" + suffix
+    hotkey = "Control+Shift+F12"
+    owned = "bindsym " + hotkey + suffix
+    # Un perfil live puede traer la misma acción instalada antes en su carpeta personal.
+    def prior(line):
+        return re.fullmatch(r'(?:bindsym Control\+Shift\+F12 exec --no-startup-id|exec --no-startup-id) /[^\s]+/\.local/bin/crb-inicio(?: tecla)?', line)
+    if launcher == "/usr/local/bin/crb-inicio":
+        lines = [line.replace(line.split(" --no-startup-id ")[1].split()[0], launcher) if prior(line) else line for line in lines]
+        for index, line in enumerate(lines):
+            if re.fullmatch(r'bindsym \$mod\+d exec --no-startup-id /[^\s]+/\.local/bin/crb-inicio', line):
+                lines[index] = "bindsym $mod+d" + suffix
+    if owned not in lines:
+        for line in lines:
+            match = re.search(r"^\s*bindsym\s+(?:--\S+\s+)*(\S+)", line)
+            if match and set(match[1].lower().replace("ctrl", "control").split("+")) == {"control","shift","f12"}:
+                raise SystemExit(f"{config}: Control+Mayús+F12 ya tiene otra acción.")
+        lines.extend(["", "# Inicio de CRB: Windows pulsada y soltada por sí sola.", owned])
+    autostart = "exec --no-startup-id " + launcher + " tecla"
+    if autostart not in lines:
+        lines.append(autostart)
+    new = "\n".join(lines) + "\n"
+    if new == original:
+        return
+    with tempfile.NamedTemporaryFile("w", dir=config.parent, delete=False) as out:
+        out.write(new)
+    pending = Path(out.name)
+    try:
+        if os.environ.get("DISPLAY") and shutil.which("i3"):
+            result = subprocess.run(["i3","-C","-c",str(pending)], capture_output=True, text=True)
+            if result.returncode or "ERROR:" in result.stderr:
+                raise SystemExit(result.stderr or "i3 rechazó la configuración.")
+        shutil.copymode(config, pending)
+        backup = config.with_name(config.name + ".antes-de-inicio")
+        if not backup.exists() and config.is_relative_to(Path.home()) and os.getuid() != 0:
+            shutil.copy2(config, backup)
+        pending.replace(config)
+    finally:
+        pending.unlink(missing_ok=True)
+
+
+def copy(path, target, mode):
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(SOURCE / path, target)
+    target.chmod(mode)
+
+
+def install(root=None):
+    home = Path.home()
+    config = Path(os.environ.get("XDG_CONFIG_HOME", home / ".config")) if root is None else root / "etc/skel/.config"
+    prefix = home / ".local" if root is None else root / "usr/local"
+    data = prefix / "share"
+    launch = str(prefix / "bin/crb-inicio") if root is None else "/usr/local/bin/crb-inicio"
+    target = prefix / "bin/crb-inicio"
+    copy("crb-inicio", target, 0o755)
+    copy("inicio.rasi", data / "crb-inicio/inicio.rasi", 0o644)
+    copy("keyfox.fish", config / "fish/conf.d/crb-inicio.fish", 0o644)
+    if root is not None:
+        # Fish carga vendor_conf.d también para cuentas que ya tienen su propio perfil.
+        copy("keyfox.fish", root / "usr/share/fish/vendor_conf.d/crb-inicio.fish", 0o644)
+    apps = data / "applications"
+    apps.mkdir(parents=True, exist_ok=True)
+    icons = data / "crb-inicio/iconos"
+    icons.mkdir(parents=True, exist_ok=True)
+    for image in (SOURCE / "iconos").glob("*.png"):
+        shutil.copyfile(image, icons / image.name)
+    for app_id, title, description, icon, cmd, keywords, required in ENTRIES:
+        file = icons / (icon + ".png")
+        if not file.is_file():
+            raise SystemExit(f"Falta el icono {file.name}.")
+        icon = str(file) if root is None else "/" + str(file.relative_to(root))
+        cmd = cmd.replace("@ ", '"' + launch + '" ')
+        fields = ["[Desktop Entry]", "Type=Application", "Name="+title, "Comment="+description,
+                  "Icon="+icon, "Exec="+cmd, "Keywords="+keywords, "Categories=Utility;", "Terminal=false"]
+        if required:
+            fields.append("TryExec="+required)
+        (apps / (app_id + ".desktop")).write_text("\n".join(fields) + "\n")
+    migrate(config / "i3/config", launch)
+    if root is not None:
+        copy("instalar", data / "crb-inicio/instalar", 0o755)
+        xsession = root / "etc/X11/Xsession.d/89crb-inicio"
+        xsession.write_text('/usr/local/share/crb-inicio/instalar --migrar "\x24{XDG_CONFIG_HOME:-\x24HOME/.config}/i3/config" || :\n')
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    modes = parser.add_mutually_exclusive_group(required=True)
+    modes.add_argument("--raiz", type=Path)
+    modes.add_argument("--usuario", action="store_true")
+    modes.add_argument("--migrar", type=Path)
+    args = parser.parse_args()
+    if args.migrar:
+        migrate(args.migrar, "/usr/local/bin/crb-inicio")
+    elif args.raiz:
+        root = args.raiz.resolve()
+        if root == Path("/") or not (root/"var/lib/dpkg/status").is_file():
+            parser.error("Se necesita una raíz Debian aislada.")
+        install(root)
+    else:
+        install()
