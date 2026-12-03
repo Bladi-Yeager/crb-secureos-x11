@@ -2,8 +2,15 @@ CRB SecureOS 1.3
 Guía de KeyFox y del centro de aplicaciones
 La sección de i3 describe la versión B. La versión A usa Hyprland.
 
+INSTALAR EN LA LAPTOP
+Graba la ISO en una memoria USB de arranque e inicia la laptop desde esa USB.
+Al entrar al escritorio, haz clic en «Instalar CRB SecureOS» o pulsa Windows
++ Mayús + I. Se abrirá Calamares. Antes de confirmar, revisa el disco y el
+resumen de particiones. «Borrar disco» elimina los datos del disco elegido.
+Tras la instalación, retira la USB cuando se indique y arranca desde el disco.
+
 PARA EMPEZAR
-Pulsa y suelta Windows para abrir Inicio en el centro de la pantalla. Escribe "ajustes",
+Pulsa y suelta Windows para abrir Inicio centrado sobre la barra inferior. Escribe "ajustes",
 "instalar" o el nombre de una aplicación. Usa las flechas, Enter para abrir
 y Esc para cerrar. Windows + D también abre Inicio. En "Sonido de KeyFox"
 puedes activar el tono opcional de la terminal. Al entrar al escritorio oirás

@@ -24,7 +24,7 @@ ENTRIES = (
 )
 
 
-def migrate(config, launcher):
+def migrate(config, launcher, live=None):
     if not config.is_file() or config.is_symlink():
         return
     original = config.read_text()
@@ -63,6 +63,20 @@ def migrate(config, launcher):
         command = "exec --no-startup-id " + launcher + " " + action
         if command not in lines:
             lines.append(command)
+    # El medio live y la instalación en disco comparten el perfil de /etc/skel.
+    if live is None:
+        live = "boot=live" in Path("/proc/cmdline").read_text().split()
+    desktop = str(Path(launcher).with_name("crb-boton-instalar"))
+    start = "exec --no-startup-id " + desktop
+    shortcut = "bindsym $mod+Shift+i exec --no-startup-id " + desktop + " abrir"
+    lines = [line for line in lines if not re.fullmatch(
+        r"(?:exec --no-startup-id|bindsym \$mod\+Shift\+i exec --no-startup-id) /\S*/crb-boton-instalar(?: abrir)?", line)]
+    if live:
+        lines.append(start)
+        keys = {"$mod", "shift", "i"}
+        if not any(set(binding.lower().split("+")) == keys for line in lines
+                   for binding in re.findall(r"^\s*bindsym\s+(?:--\S+\s+)*(\S+)", line)):
+            lines.append(shortcut)
     new = "\n".join(lines) + "\n"
     if new == original:
         return
@@ -97,7 +111,7 @@ def install(root=None):
     launch = str(prefix / "bin/crb-inicio") if root is None else "/usr/local/bin/crb-inicio"
     target = prefix / "bin/crb-inicio"
     copy("crb-inicio", target, 0o755)
-    for name in ("crb-panel", "crb-archivos", "crb-cursor"):
+    for name in ("crb-panel", "crb-archivos", "crb-cursor", "crb-boton-instalar"):
         copy(name, prefix / "bin" / name, 0o755)
     copy("inicio.rasi", data / "crb-inicio/inicio.rasi", 0o644)
     copy("bienvenida.wav", data / "crb-inicio/bienvenida.wav", 0o644)
@@ -122,7 +136,7 @@ def install(root=None):
         if required:
             fields.append("TryExec="+required)
         (apps / (app_id + ".desktop")).write_text("\n".join(fields) + "\n")
-    migrate(config / "i3/config", launch)
+    migrate(config / "i3/config", launch, live=True if root is not None else None)
     if root is not None:
         copy("instalar", data / "crb-inicio/instalar", 0o755)
         xsession = root / "etc/X11/Xsession.d/89crb-inicio"

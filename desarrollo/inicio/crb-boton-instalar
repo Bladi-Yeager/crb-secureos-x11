@@ -1,0 +1,119 @@
+#!/usr/bin/python3
+"""Acceso a Calamares en el escritorio de la sesión live de i3."""
+import fcntl
+import os
+import re
+from pathlib import Path
+import subprocess
+import sys
+
+INSTALLER = "/usr/local/bin/crb-instalar"
+
+
+def lock(name):
+    display = os.environ["DISPLAY"].replace("/", "_")
+    path = Path(os.environ["XDG_RUNTIME_DIR"]) / f"crb-instalar-{name}-{display}"
+    handle = path.open("a")
+    try:
+        fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        handle.close()
+        return None
+    return handle
+
+
+def open_installer():
+    guard = lock("asistente")
+    if guard is None:
+        subprocess.run(["i3-msg", '[class="(?i)^calamares$"] focus'], stdout=subprocess.DEVNULL)
+        return 0
+    with guard:
+        return subprocess.call([INSTALLER])
+
+
+def desktop():
+    import gi
+    gi.require_version("Gtk", "3.0")
+    gi.require_version("Gdk", "3.0")
+    gi.require_version("GdkX11", "3.0")
+    from gi.repository import Gdk, GdkPixbuf, GdkX11, Gtk, GLib
+
+    window = Gtk.Window(type=Gtk.WindowType.POPUP)
+    window.set_name("crb-live")
+    window.set_type_hint(Gdk.WindowTypeHint.DESKTOP)
+    window.set_accept_focus(False)
+    window.set_focus_on_map(False)
+    window.set_skip_taskbar_hint(True)
+    window.set_skip_pager_hint(True)
+
+    button = Gtk.Button()
+    button.set_name("instalar")
+    button.get_accessible().set_name("Instalar CRB SecureOS")
+    button.set_tooltip_text("Abrir el instalador en este equipo")
+    row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=11)
+    icon = Path(__file__).resolve().parent.parent / "share/crb-inicio/iconos/drive-harddisk.png"
+    image = Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale(str(icon), 36, 36, True))
+    row.pack_start(image, False, False, 0)
+    labels = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+    for label, style in (("Instalar CRB SecureOS", "titulo"), ("Windows + Mayús + I", "atajo")):
+        text = Gtk.Label(label=label, xalign=0)
+        text.get_style_context().add_class(style)
+        labels.pack_start(text, False, False, 0)
+    row.pack_start(labels, False, False, 0)
+    button.add(row)
+    window.add(button)
+    css = Gtk.CssProvider()
+    css.load_from_data(b"""
+      #crb-live { background-color: #14172b; }
+      #instalar { background-image: none; background-color: #14172b;
+        border: 1px solid #7973b2; border-radius: 0; padding: 11px 15px; box-shadow: none; }
+      #instalar:hover, #instalar:active { background-color: #262845; border-color: #80c8ff; }
+      #instalar label { text-shadow: none; font-family: sans-serif; }
+      #instalar .titulo { color: #f4f4ff; font-weight: bold; font-size: 15px; }
+      #instalar .atajo { color: #c2c6e1; font-size: 12px; }
+    """)
+    screen = window.get_screen()
+    Gtk.StyleContext.add_provider_for_screen(screen, css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+
+    def place(*_):
+        display = window.get_display()
+        monitor = display.get_primary_monitor() or display.get_monitor(0)
+        if monitor:
+            area = monitor.get_geometry()
+            window.move(area.x + 24, area.y + 24)
+        surface = window.get_window()
+        if surface:
+            # El perfil puede dibujar los anillos en una ventana X11 propia.
+            # El botón va entre esa ventana y las ventanas normales de i3.
+            tree = subprocess.run(["xwininfo", "-root", "-children"], capture_output=True,
+                                  text=True, errors="replace")
+            layer = re.search(r'^\s*(0x[0-9a-fA-F]+) "CRB - Anillos del escritorio":', tree.stdout, re.M)
+            sibling = GdkX11.X11Window.foreign_new_for_display(display, int(layer[1], 16)) if layer else None
+            if sibling:
+                surface.restack(sibling, True)
+            else:
+                surface.lower()
+        return False
+
+    def launch(*_):
+        subprocess.Popen([sys.executable, __file__, "abrir"])
+
+    screen.connect("monitors-changed", place)
+    button.connect("clicked", launch)
+    window.connect("destroy", Gtk.main_quit)
+    place()
+    window.show_all()
+    GLib.idle_add(place)
+    GLib.timeout_add_seconds(2, place)
+    Gtk.main()
+
+
+if __name__ == "__main__":
+    if "boot=live" not in Path("/proc/cmdline").read_text().split():
+        sys.exit(0)
+    if sys.argv[1:] == ["abrir"]:
+        sys.exit(open_installer())
+    guard = lock("boton")
+    if guard is not None:
+        with guard:
+            desktop()
