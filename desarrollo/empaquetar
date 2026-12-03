@@ -1,0 +1,44 @@
+#!/bin/bash
+set -euo pipefail
+root=$(realpath "$1")
+seed=$(realpath "$2")
+dest=$(realpath -m "$3")
+test -f "$seed" && test -f "$root/etc/crb-secureos/variante"
+test ! -e "$dest" || { echo "Ya existe $dest" >&2; exit 1; }
+mkdir -p "$(dirname "$dest")"
+tmp=$(mktemp -d)
+mkdir -p "$tmp/cambios/live" "$tmp/medio" "$tmp/salida"
+trap 'mountpoint -q "$tmp/medio" && umount "$tmp/medio" || true; mountpoint -q "$tmp/salida" && umount "$tmp/salida" || true' EXIT
+mount -o loop,ro "$seed" "$tmp/medio"
+sq="$tmp/cambios/live/filesystem.squashfs"
+mksquashfs "$root" "$sq" -noappend -no-progress -processors "${CRB_CPUS:-4}" -b 256K -comp zstd -Xcompression-level 10 -wildcards -e \
+  'var/cache/apt/archives/*.deb' 'var/cache/apt/archives/partial/*' 'var/lib/apt/lists/*' 'var/cache/crb-desarrollo/*' \
+  'var/lib/mysql/*' 'var/lib/postgresql/*' 'etc/ssh/ssh_host_*' 'var/lib/phpmyadmin/blowfish_secret.inc.php' \
+  'var/log/*.log' 'var/log/apt/*' 'var/log/postgresql/*' 'root/.cache/*' 'root/.local/*' 'root/.bash_history' \
+  'usr/sbin/policy-rc.d' 'opt/crb-desarrollo' 'opt/dev-setup.sh' 'core' 'core.*' 'tmp/*'
+chroot "$root" dpkg-query -W -f='${db:Status-Status}\t${binary:Package}\t${Version}\n' | awk -F '\t' '$1=="installed"{print $2"\t"$3}' >"$tmp/cambios/live/filesystem.packages"
+test "$(wc -l < "$tmp/cambios/live/filesystem.packages")" -gt 400
+python3 - "$tmp" <<'PY'
+import hashlib,sys
+from pathlib import Path
+base=Path(sys.argv[1]); cambios=base/'cambios'
+with (cambios/'sha256sum.txt').open('w') as out:
+    for line in (base/'medio/sha256sum.txt').read_text().splitlines():
+        old,name=line.split('  ',1)
+        file=cambios/name
+        if file.is_file():
+            with file.open('rb') as fp: old=hashlib.file_digest(fp,'sha256').hexdigest()
+        print(old+'  '+name,file=out)
+PY
+xorriso -indev "$seed" -outdev "$tmp/nueva.iso" -overwrite on -map "$sq" /live/filesystem.squashfs -map "$tmp/cambios/live/filesystem.packages" /live/filesystem.packages -map "$tmp/cambios/sha256sum.txt" /sha256sum.txt -boot_image any replay -commit
+mount -o loop,ro "$tmp/nueva.iso" "$tmp/salida"
+(cd "$tmp/salida" && sha256sum -c sha256sum.txt >/dev/null)
+test "$(stat -c %s "$tmp/nueva.iso")" -le 1500000000 || { stat -c 'Supera 1,5 GB: %s' "$tmp/nueva.iso"; exit 1; }
+cp "$tmp/nueva.iso" "$dest.part"
+cmp -s "$tmp/nueva.iso" "$dest.part"
+mv "$dest.part" "$dest"
+(cd "$(dirname "$dest")" && sha256sum "$(basename "$dest")" > "$dest.sha256")
+umount "$tmp/salida" "$tmp/medio"
+# Borra solamente los archivos de trabajo creados por este proceso.
+rm -f -- "$tmp/nueva.iso" "$sq" "$tmp/cambios/live/filesystem.packages" "$tmp/cambios/sha256sum.txt"
+rmdir "$tmp/cambios/live" "$tmp/cambios" "$tmp/salida" "$tmp/medio" "$tmp"

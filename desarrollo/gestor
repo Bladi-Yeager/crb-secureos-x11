@@ -1,0 +1,34 @@
+#!/bin/bash
+set -euo pipefail
+d=$(cd "$(dirname "$0")" && pwd)
+case "$1" in
+ i3)
+    apt-get -qy --no-install-recommends install lightdm i3-wm xterm
+    test -f /etc/skel/.config/i3/config || install -Dm0644 /etc/i3/config /etc/skel/.config/i3/config
+    if ! grep -q 'terminal-crb -e opencode' /etc/skel/.config/i3/config; then
+        echo 'bindsym $mod+o exec --no-startup-id terminal-crb -e opencode' >>/etc/skel/.config/i3/config
+    fi
+    systemctl disable greetd.service 2>/dev/null || true
+    systemctl enable --force lightdm.service
+    ;;
+ hyprland)
+    apt-get -qy --no-install-recommends install greetd waybar foot fuzzel swaybg xwayland libgl1-mesa-dri qtwayland5 qt6-wayland
+    apt-get -qy -t trixie-backports --no-install-recommends install hyprland
+    for f in crb-hyprland crb-greetd-config crb-ajustes-wayland; do install -Dm0755 "$d/hypr/$f" "/usr/local/bin/$f"; done
+    install -Dm0644 "$d/hypr/hyprland.lua" /etc/skel/.config/hypr/hyprland.lua
+    install -Dm0644 "$d/hypr/barra.json" /etc/xdg/waybar/config.jsonc
+    install -Dm0644 "$d/hypr/style.css" /etc/xdg/waybar/style.css
+    install -d /etc/systemd/system/greetd.service.d
+    cat >/etc/systemd/system/greetd.service.d/10-crb.conf <<'EOF'
+[Unit]
+After=live-config.service systemd-user-sessions.service
+[Service]
+ExecStartPre=/usr/local/bin/crb-greetd-config
+ExecStart=
+ExecStart=/usr/sbin/greetd --config /run/crb-greetd.toml
+EOF
+    systemctl disable lightdm.service
+    systemctl enable --force greetd.service
+    ;;
+ *) exit 2;;
+esac

@@ -1,0 +1,5 @@
+#!/bin/sh
+if [ -t 0 ] && [ -t 1 ]; then
+    exec /usr/local/lib/crb-secureos/crb-centro
+fi
+exec terminal-crb -e /usr/local/lib/crb-secureos/crb-centro

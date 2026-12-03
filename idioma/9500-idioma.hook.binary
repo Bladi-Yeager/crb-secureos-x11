@@ -1,0 +1,21 @@
+#!/bin/sh
+set -eu
+# live-build ejecuta el gancho desde su proyecto.
+if [ -d binary/isolinux ]; then cd binary; fi
+for menu in boot/grub/grub.cfg isolinux/live.cfg isolinux/menu.cfg isolinux/stdmenu.cfg isolinux/utilities.cfg; do
+    [ -f "$menu" ] || continue
+    sed -i \
+        -e 's/keyboard-layouts=es/keyboard-layouts=us/g' \
+        -e 's/boot=live components memtest/boot=live components locales=es_ES.UTF-8 keyboard-layouts=us memtest/g' \
+        -e 's/Live system (amd64 fail-safe mode)/Iniciar en modo seguro (amd64)/g' \
+        -e 's/Live system (amd64)/Iniciar CRB SecureOS (amd64)/g' \
+        -e 's/Boot menu/Inicio de CRB SecureOS/g' \
+        -e 's/Utilities/Herramientas/g' \
+        -e 's/Back\.\./Volver/g' \
+        -e 's/Hardware Detection Tool (HDT)/Detectar dispositivos (HDT)/g' \
+        -e 's/Press ENTER to boot or TAB to edit a menu entry/Pulsa ENTER para iniciar o TAB para editar una entrada/g' \
+        -e 's/Advanced install options/Opciones avanzadas de instalacion/g' \
+        -e 's/UEFI Firmware Settings/Configurar firmware UEFI/g' \
+        -e 's/Verify integrity of the boot medium/Verificar integridad del medio de arranque/g' \
+        "$menu"
+done

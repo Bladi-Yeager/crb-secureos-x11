@@ -1,0 +1,22 @@
+#!/usr/bin/python3
+import os
+import stat
+import sys
+import tempfile
+from pathlib import Path
+
+config = Path(sys.argv[1])
+if config.is_symlink() or not config.is_file():
+    sys.exit(0)
+texto = config.read_text()
+antes = '    position top\n    status_command i3status -c "$HOME/.config/i3/status.conf"'
+despues = '    position bottom\n    status_command i3blocks -c /etc/crb-secureos/barra.conf'
+if antes not in texto:
+    sys.exit(0)
+texto = texto.replace(antes, despues, 1)
+if not any(line.lstrip().startswith("bindsym $mod+i ") for line in texto.splitlines()):
+    texto = texto.replace("\nbar {\n", "\nbindsym $mod+i exec --no-startup-id crb-ajustes\n\nbar {\n", 1)
+with tempfile.NamedTemporaryFile("w", dir=config.parent, delete=False) as nuevo:
+    nuevo.write(texto)
+    os.fchmod(nuevo.fileno(), stat.S_IMODE(config.stat().st_mode))
+os.replace(nuevo.name, config)

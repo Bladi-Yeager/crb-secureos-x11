@@ -1,0 +1,67 @@
+# i3 config file (v4)
+# CRB SecureOS
+set $mod Mod4
+font pango:DejaVu Sans Mono 10
+floating_modifier $mod
+default_border pixel 2
+gaps inner 8
+set $base #101d28
+set $panel #152a38
+set $accent #83d9bc
+set $text #edf5f4
+client.focused          $accent $panel $text $accent $accent
+client.focused_inactive $panel $panel $text $panel $panel
+client.unfocused        $panel $base $text $panel $panel
+client.urgent           #da795d #733e35 $text #da795d #da795d
+client.background       $base
+
+exec_always --no-startup-id xsetroot -bg '#0d1923' -fg '#172b38' -bitmap "$HOME/.config/i3/fondo.xbm"
+
+# Abrir y organizar
+set $terminal xterm -fa Monospace -fs 12 -bg '#101d28' -fg '#edf5f4' -cr '#83d9bc'
+bindsym $mod+Return exec $terminal
+bindsym $mod+Shift+Return exec $terminal -e nano
+bindsym $mod+d exec dmenu_run -i -p CRB -nb '#101d28' -nf '#edf5f4' -sb '#83d9bc' -sf '#101d28'
+bindsym $mod+Shift+q kill
+bindsym $mod+Left focus left
+bindsym $mod+Right focus right
+bindsym $mod+Up focus up
+bindsym $mod+Down focus down
+bindsym $mod+Shift+Left move left
+bindsym $mod+Shift+Right move right
+bindsym $mod+Shift+Up move up
+bindsym $mod+Shift+Down move down
+bindsym $mod+h split h
+bindsym $mod+v split v
+bindsym $mod+f fullscreen toggle
+bindsym $mod+Shift+space floating toggle
+
+# Espacios de trabajo
+set $ws1 "1:Terminal"
+set $ws2 "2:Archivos"
+set $ws3 "3:Estudio"
+set $ws4 "4:Web"
+bindsym $mod+1 workspace $ws1
+bindsym $mod+2 workspace $ws2
+bindsym $mod+3 workspace $ws3
+bindsym $mod+4 workspace $ws4
+bindsym $mod+Shift+1 move container to workspace $ws1
+bindsym $mod+Shift+2 move container to workspace $ws2
+bindsym $mod+Shift+3 move container to workspace $ws3
+bindsym $mod+Shift+4 move container to workspace $ws4
+bindsym $mod+Shift+c reload
+bindsym $mod+Shift+e exec i3-nagbar -t warning -m 'Salir de la sesion i3' -B 'Salir' 'i3-msg exit'
+
+bar {
+    position top
+    status_command i3status -c "$HOME/.config/i3/status.conf"
+    colors {
+        background $base
+        statusline $text
+        separator #486075
+        focused_workspace $accent $accent $base
+        inactive_workspace $base $base $text
+        active_workspace $panel $panel $text
+        urgent_workspace #da795d #da795d $base
+    }
+}

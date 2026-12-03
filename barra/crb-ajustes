@@ -1,0 +1,66 @@
+#!/usr/bin/python3
+import os
+import re
+import subprocess
+from pathlib import Path
+
+
+def elegir(titulo, opciones):
+    proceso = subprocess.run(
+        ["dmenu", "-b", "-i", "-l", str(min(len(opciones), 8)), "-p", titulo,
+         "-fn", "DejaVu Sans Mono-12", "-nb", "#101d28", "-nf", "#edf5f4",
+         "-sb", "#83d9bc", "-sf", "#101d28"],
+        input="\n".join(opciones) + "\n", text=True, capture_output=True)
+    seleccion = proceso.stdout.rstrip("\n")
+    return seleccion if proceso.returncode == 0 and seleccion in opciones else None
+
+
+def ajustar_pantalla():
+    datos = subprocess.check_output(["xrandr", "--query"], text=True)
+    pantallas = {}
+    salida = None
+    for linea in datos.splitlines():
+        if linea and not linea[0].isspace():
+            campos = linea.split()
+            salida = None
+            if len(campos) >= 2 and campos[1] == "connected" and re.search(r"\d+x\d+[+-]\d+[+-]\d+", linea):
+                salida = campos[0]
+                pantallas[salida] = []
+        elif salida:
+            modo = re.match(r"\s+(\d+x\d+)\s+(.+)", linea)
+            if modo:
+                etiqueta = modo[1] + (" (actual)" if "*" in modo[2] else "")
+                pantallas[salida].append((etiqueta, modo[1]))
+    if not pantallas:
+        subprocess.run(["xmessage", "-center", "No se encontró una pantalla activa."])
+        return
+    monitor = next(iter(pantallas)) if len(pantallas) == 1 else elegir("Monitor", list(pantallas))
+    if not monitor:
+        return
+    modos = dict(pantallas[monitor])
+    opcion = elegir("Resolución", ["Automática", *modos])
+    if opcion:
+        seleccion = ["--auto"] if opcion == "Automática" else ["--mode", modos[opcion]]
+        if subprocess.run(["xrandr", "--output", monitor, *seleccion]).returncode == 0:
+            subprocess.run(["crb-fondo"])
+        else:
+            subprocess.run(["xmessage", "-center", "No se pudo aplicar esa resolución."])
+
+
+def main():
+    menu = ["Red y conexiones", "Resolución de pantalla", "Pantalla completa de la ventana",
+            "Editar atajos de i3 en Nano"]
+    opcion = elegir("Ajustes", menu)
+    if opcion == menu[0]:
+        os.execlp("terminal-crb", "terminal-crb", "-e", "nmtui")
+    elif opcion == menu[1]:
+        ajustar_pantalla()
+    elif opcion == menu[2]:
+        subprocess.run(["i3-msg", "-q", "fullscreen toggle"])
+    elif opcion == menu[3]:
+        config = Path(os.getenv("XDG_CONFIG_HOME", Path.home() / ".config")) / "i3/config"
+        os.execlp("terminal-crb", "terminal-crb", "-e", "nano", str(config))
+
+
+if __name__ == "__main__":
+    main()

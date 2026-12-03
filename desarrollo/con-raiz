@@ -1,0 +1,22 @@
+#!/bin/bash
+set -euo pipefail
+root=$(realpath "${1:?Falta raíz de trabajo}")
+shift
+test "$root" != / && test -f "$root/var/lib/dpkg/status"
+if [[ ${CRB_MONTADO:-} != 1 ]]; then
+    exec unshare --mount --propagation private env CRB_MONTADO=1 "$0" "$root" "$@"
+fi
+mount -t proc proc "$root/proc"
+mount -t sysfs -o ro sys "$root/sys"
+mount -t tmpfs -o mode=0755 tmpfs "$root/dev"
+for device in null zero random urandom tty full; do
+    touch "$root/dev/$device"
+    mount --bind "/dev/$device" "$root/dev/$device"
+done
+mkdir -p "$root/dev/pts" "$root/dev/shm"
+mount -t devpts devpts "$root/dev/pts" -o newinstance,ptmxmode=0666,mode=0620
+ln -sf pts/ptmx "$root/dev/ptmx"
+ln -s /proc/self/fd "$root/dev/fd"
+mount -t tmpfs tmpfs "$root/run"
+export DEBIAN_FRONTEND=noninteractive LC_ALL=C
+chroot "$root" "$@"

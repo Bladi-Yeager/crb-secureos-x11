@@ -1,0 +1,26 @@
+firefox-esr	Firefox ESR	Internet	Navegar por la web con la edición estable de Firefox.
+google-chrome-stable	Google Chrome	Internet	Navegador de Google. Usa el repositorio oficial de Google.
+chromium	Chromium	Internet	Navegador libre basado en el proyecto Chromium.
+thunderbird	Thunderbird	Internet	Organizar correo, contactos y calendarios.
+libreoffice-writer	LibreOffice Writer	Oficina	Redactar documentos e informes.
+libreoffice-calc	LibreOffice Calc	Oficina	Trabajar con datos y hojas de cálculo.
+libreoffice-impress	LibreOffice Impress	Oficina	Diseñar presentaciones para clase.
+evince	Visor de PDF	Oficina	Leer y buscar texto en documentos PDF.
+vlc	VLC	Multimedia	Reproducir archivos de audio y video.
+gimp	GIMP	Multimedia	Editar imágenes y retocar fotografías.
+inkscape	Inkscape	Multimedia	Dibujar ilustraciones y logotipos vectoriales.
+audacity	Audacity	Multimedia	Grabar y editar audio.
+git	Git	Desarrollo	Guardar versiones de un proyecto y colaborar.
+geany	Geany	Desarrollo	Escribir y organizar código en un editor ligero.
+jq	jq	Desarrollo	Consultar y transformar datos en formato JSON.
+shellcheck	ShellCheck	Desarrollo	Detectar errores en scripts de shell.
+tree	Tree	Utilidades	Ver las carpetas y los archivos en forma de árbol.
+htop	htop	Utilidades	Revisar el consumo de memoria y CPU.
+ripgrep	ripgrep	Utilidades	Buscar texto rápidamente dentro de archivos.
+thunar	Thunar	Utilidades	Explorar carpetas y organizar archivos.
+keepassxc	KeePassXC	Seguridad	Guardar contraseñas en una base de datos local.
+gnupg	GnuPG	Seguridad	Comprobar firmas y proteger documentos.
+mat2	MAT2	Seguridad	Revisar y quitar metadatos de tus archivos.
+gnome-disk-utility	Discos	Utilidades	Consultar dispositivos, particiones y su capacidad.
+ncdu	ncdu	Utilidades	Ver el espacio que ocupa cada carpeta.
+tmux	tmux	Utilidades	Dividir la terminal en paneles y retomar sesiones de trabajo.

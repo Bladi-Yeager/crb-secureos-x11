@@ -1,0 +1,63 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{geometry}
+\geometry{margin=24mm}
+\usepackage{hyperref}
+\hypersetup{hidelinks,pdftitle={CRB SecureOS: manual de construcción y verificación}}
+\usepackage{verbatim}
+\newcommand{\cmd}[1]{\texttt{\detokenize{#1}}}
+\title{CRB SecureOS\\Manual de construcción y verificación}
+\author{Proyecto de Sistemas Operativos}
+\date{Edición 1.3}
+\begin{document}
+\maketitle
+\section{Identidad y diseño}
+\paragraph{Público.} Estudiantes que aprenden a desplegar aplicaciones PHP y a comprobar sus medidas de seguridad desde una terminal. La primera sesión combina una aplicación web local con ejercicios de archivos, permisos y registros.
+\paragraph{Valor diferencial.} Una misma página verifica dos motores de datos. El alumno puede comparar el resultado de una consulta en MariaDB y PostgreSQL al cambiar de gestor de ventanas.
+\paragraph{Filosofía.} Cada instalación debe poder reconstruirse a partir de archivos legibles. Los atajos de teclado, el centro de aplicaciones por lotes y la guía de la carpeta personal permiten repetir los pasos durante una demostración.
+\paragraph{Identidad visual.} El escudo representa protección y el candado representa control de acceso. La carpeta \cmd{documentacion} contiene la marca vectorial (\cmd{escudo.svg}) y su versión de texto (\cmd{escudo.txt}). El fondo del escritorio conserva la ilustración sin letras para facilitar la lectura de las ventanas.
+\paragraph{Interfaz.} La edición B usa i3 sobre X11. La edición A usa Hyprland sobre Wayland. Comparten los atajos de terminal, aplicaciones, ajustes y espacios. La barra inferior muestra los espacios a la izquierda y la hora a la derecha.
+\paragraph{Base.} Debian 13 ofrece los dos motores de bases de datos, Apache y PHP en un mismo repositorio. El perfil Wayland obtiene Hyprland de los backports firmados de Debian. La receta se dirige a la arquitectura amd64.
+\section{Construir las dos imágenes}
+En una máquina Debian 13 de construcción use una partición Linux con espacio para varias copias del sistema. Se recomienda disponer de 25 GB libres y conexión a Internet. El comando requiere privilegios de administrador para crear una raíz aislada, montar la imagen y preparar las imágenes híbridas.
+\begin{verbatim}
+sudo ./build.sh "$HOME/salida-crb"
+cd "$HOME/salida-crb"
+sha256sum -c ./*.sha256
+\end{verbatim}
+La receta crea la base con \cmd{live-build}, instala los componentes con APT, personaliza los perfiles y combina el sistema comprimido con los cargadores BIOS y UEFI de la base. La salida B corresponde a X11 y la A a Wayland. Como alternativa el segundo argumento acepta la ISO base CRB 1.2. Los paquetes de Debian siguen los repositorios configurados en el momento de construir. Las versiones externas y sus sumas están en \cmd{desarrollo/editores}.
+\section{Primer arranque}
+Monte una ISO como unidad óptica de la máquina virtual y seleccione la opción de sistema live. Para la instalación reserve un disco virtual vacío de al menos 24 GB. Para Wayland se recomienda un controlador gráfico virtual acelerado. En el escritorio, Windows+Enter abre KeyFox; Windows+A abre el catálogo; Windows+I abre los ajustes y Windows+O inicia OpenCode. La configuración del proveedor de IA corresponde al usuario. Windows+F1 abre la guía de ejercicios. Para leer la guía general:
+\begin{verbatim}
+less ~/LEEME.txt
+\end{verbatim}
+Use Espacio para marcar programas en el catálogo y Enter para revisar y confirmar el lote. La descarga de aplicaciones adicionales requiere Internet.
+\section{Verificar el entorno de desarrollo}
+Abra \url{http://localhost/}. Las dos filas deben indicar «Correcta». Apache ejecuta una consulta PHP en cada motor mediante un usuario con permiso de lectura sobre la tabla de demostración. Abra \url{http://localhost/phpmyadmin/} para llegar a la pantalla de administración de MariaDB. Los servidores se inicializan en cada instalación y los usuarios de administración se crean localmente.
+\begin{verbatim}
+crb-verificar
+php -v
+node --version
+npm --version
+composer --version
+podman --version
+systemctl is-active ssh mariadb postgresql apache2
+sudo mariadb
+sudo -u postgres psql
+\end{verbatim}
+El servidor SSH emplea claves públicas. El FTP de laboratorio escucha en la dirección de bucle local y admite acceso de sólo lectura. VSCodium, Vim, Neovim, LazyGit, Btop y Yazi se ejecutan desde el lanzador o la terminal.
+\section{Aplicar un perfil}
+Los perfiles se pueden repetir. En la ISO y después de instalar, el punto de entrada reside en \cmd{/opt/crb/}. La selección del gestor cambia el gestor de sesión predeterminado para el próximo arranque.
+\begin{verbatim}
+sudo /opt/crb/dev-setup.sh --group web
+sudo /opt/crb/dev-setup.sh --group editors
+sudo /opt/crb/dev-setup.sh --group services
+sudo /opt/crb/dev-setup.sh --group full --wm i3
+sudo /opt/crb/dev-setup.sh --wm hyprland
+\end{verbatim}
+\section{Prueba de instalación y persistencia}
+Desde KeyFox en la sesión live, ejecute \cmd{crb-instalar} para abrir Calamares. En la pantalla de discos confirme que el destino es el disco virtual vacío reservado para esta prueba. Cree un usuario con su propia contraseña. Al terminar apague la máquina, desmonte el DVD virtual y arranque el disco. Compruebe el gestor de ventanas, ejecute \cmd{crb-verificar}, cree un archivo en su carpeta y reinicie para comprobar que continúa allí.
+\section{Alcance de esta etapa}
+El blog local y público queda pendiente. Las verificaciones de cada medio y las pruebas efectuadas se registran por separado para distinguir un requisito previsto de una comprobación realizada.
+\end{document}

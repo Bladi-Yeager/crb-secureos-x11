@@ -1,0 +1,20 @@
+#!/bin/sh
+set -eu
+cat >/run/crb-greetd.toml <<'EOF'
+[terminal]
+vt = 7
+[default_session]
+command = "/usr/sbin/agreety --cmd /usr/local/bin/crb-hyprland"
+user = "_greetd"
+EOF
+usuario=
+if grep -qw boot=live /proc/cmdline; then
+    usuario=crb
+else
+    # Calamares guarda la elección de inicio automático de la persona instalada.
+    usuario=$(sed -n 's/^[[:space:]]*autologin-user[[:space:]]*=[[:space:]]*\([a-z_][a-z0-9_-]*\)[[:space:]]*$/\1/p' /etc/lightdm/lightdm.conf.d/*.conf /etc/lightdm/lightdm.conf 2>/dev/null | tail -1)
+fi
+case "$usuario" in ''|*[!a-z0-9_-]*) exit 0;; esac
+if id "$usuario" >/dev/null 2>&1 && [ "$(id -u "$usuario")" -ge 1000 ]; then
+    printf '%s\n' '[initial_session]' 'command = "/usr/local/bin/crb-hyprland"' "user = \"$usuario\"" >>/run/crb-greetd.toml
+fi

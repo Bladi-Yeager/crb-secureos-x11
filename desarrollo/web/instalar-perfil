@@ -1,0 +1,26 @@
+#!/bin/bash
+set -euo pipefail
+src=$(cd "$(dirname "$0")" && pwd)
+install -Dm0644 "$src/index.php" /var/www/html/index.php
+# Apache suele dar prioridad a index.html, que también instala Debian.
+printf '%s\n' 'DirectoryIndex disabled' 'DirectoryIndex index.php index.html' > /etc/apache2/conf-available/crb-index.conf
+printf '%s\n' 'Listen 127.0.0.1:80' > /etc/apache2/ports.conf
+if [ ! -e /etc/apache2/conf-available/phpmyadmin.conf ]; then
+    ln -s /etc/phpmyadmin/apache.conf /etc/apache2/conf-available/phpmyadmin.conf
+fi
+a2enconf crb-index phpmyadmin >/dev/null
+for script in crb-db-preparar crb-db-demostracion; do
+    install -Dm0755 "$src/$script" "/usr/local/sbin/$script"
+    install -Dm0644 "$src/$script.service" "/etc/systemd/system/$script.service"
+done
+for unidad in mariadb.service postgresql.service; do
+    mkdir -p "/etc/systemd/system/$unidad.d"
+    printf '%s\n' '[Unit]' 'Requires=crb-db-preparar.service' 'After=crb-db-preparar.service' > "/etc/systemd/system/$unidad.d/10-crb.conf"
+done
+install -Dm0755 "$src/crb-verificar" /usr/local/bin/crb-verificar
+systemctl enable crb-db-preparar.service crb-db-demostracion.service mariadb.service postgresql.service apache2.service
+if [ -d /run/systemd/system ] && ! systemd-detect-virt --chroot -q; then
+    systemctl daemon-reload
+    systemctl start crb-db-demostracion.service
+    systemctl restart apache2.service
+fi

@@ -1,0 +1,32 @@
+#!/bin/bash
+# Prueba sobre la raíz de compilación, con volúmenes temporales y red aislada.
+set -euo pipefail
+wk=$(cd "$(dirname "$0")" && pwd)
+root=$(realpath "${1:?Falta el sistema de archivos aislado}")
+test -f "$root/usr/local/sbin/crb-db-demostracion" && test "$root" != /
+if [[ ${CRB_PRUEBA:-} != 1 ]]; then
+    exec unshare --mount --uts --net --pid --fork --kill-child --propagation private env CRB_PRUEBA=1 "$0" "$root"
+fi
+hostname crb-prueba
+ip link set lo up
+addr=$(mktemp)
+printf "%s\n" "127.0.0.1 localhost crb-prueba" > "$addr"
+chmod 0644 "$addr"
+mount --bind "$addr" "$root/etc/hosts"
+unlink "$addr"
+for f in var/lib/mysql var/lib/postgresql etc/postgresql; do mount -t tmpfs tmpfs "$root/$f"; done
+"$wk/con-raiz" "$root" bash -se <<'PRUEBA'
+install -d -m2775 -o postgres -g postgres /run/postgresql
+install -d -o mysql -g mysql /run/mysqld
+/usr/local/sbin/crb-db-preparar
+/usr/sbin/mariadbd --user=mysql --skip-networking > /run/maria.log 2>&1 &
+for i in $(seq 1 60); do mariadb-admin ping --silent && break; sleep 1; done
+/usr/local/sbin/crb-db-demostracion
+install -d /run/lock/apache2 /run/apache2
+apache2ctl start
+pagina=$(curl -fsS --retry 6 --retry-connrefused http://127.0.0.1/)
+test "$(grep -o '<td>Correcta</td>' <<< "$pagina" | wc -l)" -eq 2
+curl -fsSL http://127.0.0.1/phpmyadmin/ > /run/respuesta
+grep -qi phpmyadmin /run/respuesta
+echo 'Prueba HTTP correcta: Apache, PHP, consultas reales a MariaDB y PostgreSQL y phpMyAdmin.'
+PRUEBA

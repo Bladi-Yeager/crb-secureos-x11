@@ -1,0 +1,264 @@
+CRB SecureOS 1.3
+Guía de KeyFox y del centro de aplicaciones
+La sección de i3 describe la versión B. La versión A usa Hyprland.
+
+PARA EMPEZAR
+Pulsa Windows + Enter para abrir KeyFox. Escribe estas líneas una por una.
+Pulsa Enter al final de cada línea.
+
+    cd ~
+    ls
+    less LEEME.txt
+
+~ representa tu carpeta personal. ls, en minúsculas, muestra su contenido.
+En el lector, usa las flechas para moverte y q para salir. Para encontrar
+una palabra como tmux, pulsa /, escribe tmux y pulsa Enter. n busca la
+siguiente coincidencia. Desde cualquier carpeta sirve less ~/LEEME.txt.
+
+Puedes añadir tus apuntes al final de este mismo archivo con Nano.
+    nano ~/LEEME.txt
+En Nano, Ctrl + O guarda, Enter confirma el nombre y Ctrl + X sale.
+El símbolo ^ que muestra Nano significa Ctrl. Mantén Ctrl mientras pulsas
+la letra. Si solo estabas leyendo, puedes abrirlo con nano -v ~/LEEME.txt.
+
+
+1. CÓMO SE HIZO LA DISTRIBUCIÓN
+
+Paso 1. Partimos de Debian 13 (trixie) para equipos de 64 bits. La
+personalización del grupo se llama CRB SecureOS. VirtualBox es el programa
+de Windows que permite arrancarla. La ISO es el archivo que se monta como
+DVD virtual. La máquina de pruebas usa la opción «Iniciar CRB SecureOS».
+
+Paso 2. Elegimos i3 como gestor de ventanas. Lo configuramos para repartir
+el espacio entre terminales y aplicaciones, cambiar de espacio con el teclado
+y abrir programas con atajos. Este comando muestra el perfil que estás usando.
+    less ~/.config/i3/config
+
+Paso 3. Personalizamos XTerm con el nombre KeyFox, por «tecla» y «zorro».
+Fish interpreta lo que escribes, guarda el historial y sugiere comandos.
+Empieza a escribir algo que ya usaste y pulsa Tab para aceptar la sugerencia
+o completar un nombre. ls usa lsd para mostrar carpetas y archivos con iconos.
+    history
+    ls -la
+    less ~/.config/fish/config.fish
+
+Paso 4. Aplicamos la ilustración al fondo, agrandamos el puntero y movimos
+la barra abajo. Los espacios están a la izquierda. Aplicaciones, Ajustes y
+la hora están a la derecha. La interfaz está en español y el teclado usa la
+distribución de Estados Unidos. Con estos comandos puedes consultar o usar esos ajustes.
+    setxkbmap -query
+    crb-ajustes
+    crb-fondo
+El último vuelve a aplicar el fondo y el puntero del proyecto.
+
+Paso 5. Creamos el Aula CRB con tres prácticas locales y dos con Internet.
+La guía y los ejercicios se copiaron a Practicas-CRB dentro de tu carpeta
+personal. En la sección 5 de este archivo están los comandos para iniciarlos.
+
+Paso 6. Creamos un centro de aplicaciones en Python que funciona en texto.
+Permite buscar, marcar varias apps y revisar el lote. APT descarga desde
+repositorios firmados. Al elegir Chrome se usa la fuente oficial de Google.
+Añadimos ncdu y tmux al catálogo, que ahora tiene 26 opciones.
+
+Paso 7. Reunimos paquetes, configuraciones, fondo y scripts en una receta
+de Debian live-build. Para las actualizaciones también se editó el sistema
+comprimido de la ISO y se volvió a empaquetar con SquashFS y xorriso. Se
+comprobó la suma SHA-256 y se arrancó la imagen en VirtualBox. Se probaron
+el escritorio, los cinco retos y la instalación de varios programas juntos.
+El arranque live está probado. La instalación permanente en disco sigue
+pendiente de una prueba independiente.
+
+
+2. MOVERTE POR EL ESCRITORIO
+
+Windows es la tecla con el logotipo. Mayús es la tecla Shift.
+Para una combinación, mantén las primeras teclas y pulsa la última.
+
+    Windows + Enter                 Abrir KeyFox.
+    Windows + Mayús + Enter         Abrir Nano en una terminal nueva.
+    Windows + D                     Buscar y abrir un programa instalado.
+    Windows + A                     Abrir el centro de aplicaciones.
+    Windows + I                     Abrir Ajustes (red, pantalla y atajos).
+    Windows + F1                    Leer la guía del Aula CRB.
+    Windows + flecha                Seleccionar la ventana vecina.
+    Windows + Mayús + flecha        Mover la ventana seleccionada.
+    Windows + 1, 2, 3 o 4           Cambiar de espacio de trabajo.
+    Windows + Mayús + 1, 2, 3 o 4   Enviar la ventana a ese espacio.
+    Windows + F                     Alternar pantalla completa en i3.
+    Windows + Mayús + Q             Cerrar la ventana seleccionada.
+
+Al cerrar la última ventana de un espacio aparecen el fondo y la barra.
+Windows + Enter abre otra terminal. Si estás en el prompt de KeyFox, exit
+cierra esa terminal. Para editar atajos, usa Windows + I y elige la opción
+de Nano. Windows + Mayús + C recarga la configuración de i3.
+
+Para ampliar o reducir toda la máquina virtual, usa el menú «Ver» de
+VirtualBox y «Modo pantalla completa». En pantalla completa, mueve el
+puntero al centro del borde inferior para que aparezca su minibarra.
+
+
+3. BUSCAR E INSTALAR APLICACIONES
+
+Pulsa Windows + A, haz clic en «Aplicaciones» en la barra o escribe:
+    crb-aplicaciones
+
+Ejemplo con ncdu y tmux
+  1. En «Todas», usa las flechas hasta ncdu y pulsa Espacio para marcarlo.
+  2. Baja hasta tmux y pulsa Espacio. «Revisar» debe indicar dos elegidas.
+  3. Pulsa Enter para ver la lista completa. Esc te permite corregirla.
+  4. Pulsa Enter otra vez para descargar e instalar. Hace falta Internet.
+  5. Comprueba cuántas quedaron instaladas y cuántas siguen pendientes.
+     Si falla alguna, pulsa L en el resultado para leer el registro.
+     Si dice «Instalada» desde el principio, ya puedes abrirla desde KeyFox.
+
+Puedes pulsar / para buscar por nombre o por función. Enter termina la
+búsqueda. «Limpiar» borra el filtro. Tab cambia de categoría. Un clic sobre
+una fila también la marca. Q cierra el catálogo desde la pantalla principal.
+
+Esta máquina arranca en modo live y guarda tu carpeta personal en un disco
+persistente. Los archivos y el historial se conservan. Los programas que
+instalas durante la sesión se pueden recuperar después de reiniciar.
+    Windows + A  →  R (Recuperar)  →  Enter (revisar)  →  Enter (instalar)
+En una máquina nueva arrancada solo con la ISO, hace falta configurar
+persistencia para conservar archivos entre arranques.
+
+
+4. QUÉ ESCRIBIR EN KEYFOX
+
+Herramientas de terminal. Cada línea con sangría es un comando completo.
+
+    htop
+Muestra procesos, memoria y CPU. Muévete con las flechas y sal con F10.
+
+    ncdu -r -x ~
+Ordena tus carpetas por espacio ocupado. -r activa la lectura sin borrar.
+-x limita el recorrido al mismo sistema de archivos. Flecha derecha entra
+a una carpeta, izquierda regresa y q sale.
+
+    tmux new -s clase
+Crea una sesión llamada clase. Para dividirla en dos paneles, pulsa Ctrl + B,
+suelta ambas teclas y pulsa %. Ctrl + B y luego una flecha cambia de panel.
+Ctrl + B y luego d deja la sesión abierta y te devuelve a KeyFox.
+    tmux ls
+    tmux attach -t clase
+El último comando vuelve a la sesión clase mientras siga en ejecución.
+
+    tree -L 2 ~/Practicas-CRB
+Muestra los archivos del aula en forma de árbol hasta dos niveles.
+
+    rg -n FALLO ~/Practicas-CRB/eventos.log
+Busca FALLO y muestra el número de cada línea. El paquete se llama ripgrep
+y el comando se escribe rg.
+
+    printf '%s\n' '{"grupo":"CRB"}' | jq -r '.grupo'
+Extrae la palabra CRB del texto JSON. La barra vertical pasa los datos a jq.
+
+    git --version
+    shellcheck --version
+    gpg --version
+    mat2 --help
+Sirven para consultar Git, ShellCheck, GnuPG y MAT2. Git guarda versiones,
+ShellCheck revisa scripts de shell, GnuPG comprueba firmas y MAT2 inspecciona
+metadatos. Si falta una herramienta opcional, búscala con Windows + A.
+
+    nmtui
+Abre el menú de red en texto. Con las flechas puedes elegir «Salir».
+
+Programas del catálogo que abren su propia ventana. Si uno está instalado,
+escribe el comando de la derecha en KeyFox y pulsa Enter.
+
+    Firefox ESR           firefox-esr         Google Chrome        google-chrome-stable
+    Chromium              chromium            Thunderbird          thunderbird
+    LibreOffice Writer    libreoffice --writer
+    LibreOffice Calc      libreoffice --calc
+    LibreOffice Impress   libreoffice --impress
+    Visor de PDF          evince              VLC                  vlc
+    GIMP                  gimp                Inkscape             inkscape
+    Audacity              audacity            Geany                geany
+    Thunar                thunar              KeePassXC            keepassxc
+    Discos                gnome-disks
+
+Firefox viene con la ISO. En el catálogo, «Disponible» significa que puedes
+elegir ese programa para instalarlo. «Instalada» indica que ya está listo.
+
+
+5. ABRIR Y EJECUTAR EL AULA
+
+Windows + F1 o el comando crb-aula abre la guía. Pulsa q para volver.
+En KeyFox, entra primero en la carpeta del aula.
+    cd ~/Practicas-CRB
+    ls
+
+Para leer un archivo usa less. Para ejecutar el ejercicio usa python3.
+Los siguientes comandos se ejecutan desde Practicas-CRB.
+
+El envío equivocado (local)
+    less envio-a.txt
+    sha256sum envio-a.txt envio-b.txt
+    cat huella-aprobada.txt
+    python3 aula.py comprobar envio
+Compara las huellas y responde A o B cuando aparezca la pregunta.
+
+Una nota privada (local)
+    nano mi-nota.txt
+Escribe una nota de práctica, guarda con Ctrl + O, Enter y sal con Ctrl + X.
+    chmod 600 mi-nota.txt
+    python3 aula.py comprobar permisos
+
+El respaldo fallido (local)
+    grep FALLO eventos.log
+    python3 aula.py comprobar registro
+
+El certificado del sitio de Debian (con Internet)
+    python3 aula.py certificado
+
+La firma digital del índice de Debian (con Internet)
+    python3 aula.py firma
+
+Al terminar, vuelve a tu carpeta personal con este comando.
+    cd ~
+
+
+6. DESARROLLO WEB LOCAL
+
+En Firefox abre http://localhost/ para consultar una tabla con PHP en
+cada base de datos. «Correcta» indica que la consulta devolvió el dato
+esperado. Abre http://localhost/phpmyadmin/ para administrar MariaDB.
+Desde KeyFox puedes comprobar todo con un solo comando.
+
+    crb-verificar
+
+Entra a MariaDB o PostgreSQL para trabajar como administrador local.
+    sudo mariadb
+    sudo -u postgres psql
+En MariaDB escribe quit y pulsa Enter. En PostgreSQL escribe \q y Enter.
+PHP, Composer, Node.js, npm, Git, Podman, Vim y Neovim están en la terminal.
+    php -v
+    composer --version
+    node --version
+    npm --version
+    podman --version
+    nvim
+Abre VSCodium desde el lanzador o con codium. En KeyFox también puedes
+escribir btop, yazi, lazygit (en un repositorio Git) u opencode.
+Windows + O abre OpenCode. Para usar un modelo se configura el proveedor
+y las credenciales personales desde la herramienta.
+
+Para abrir el instalador Calamares desde KeyFox en la sesión live:
+    crb-instalar
+Elige un disco virtual vacío para la prueba.
+
+7. CONSTRUIR LAS IMÁGENES
+
+Desde la raíz del repositorio en Debian 13 con internet y espacio libre:
+    sudo ./build.sh ~/salida-crb
+El script genera la base con live-build y prepara las ediciones B (i3) y A
+(Hyprland). También admite una imagen base CRB 1.2 como segundo argumento.
+Las imágenes y sus sumas se guardan en la carpeta indicada.
+    cd ~/salida-crb
+    sha256sum -c ./*.sha256
+Para volver a aplicar solo el perfil web en el sistema instalado:
+    sudo /opt/crb/dev-setup.sh --group web
+
+MIS APUNTES
+Puedes añadir aquí los comandos que más uses y lo que observaste al probarlos.

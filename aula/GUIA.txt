@@ -1,0 +1,69 @@
+CRB SecureOS | Aula de ciberseguridad
+Cinco retos para empezar, con teclado y sin permisos de administrador.
+
+Abre una terminal con Windows + Enter. Escribe:
+  cd ~/Practicas-CRB
+  less GUIA.txt
+En el lector, las flechas desplazan el texto y q vuelve a la terminal.
+Para escribir tus conclusiones, usa nano bitacora.txt. Guarda con Ctrl+O,
+Enter y sal con Ctrl+X. Haz los retos desde la carpeta Practicas-CRB.
+En una sesión live sin persistencia, guarda tus notas antes de apagar.
+
+01 | El envío equivocado                                      5 min | local
+Te enviaron dos listas de material. Una corresponde al envío aprobado.
+Antes de abrirlas, ¿crees que su tamaño te servirá para distinguirlas?
+
+  wc -c envio-a.txt envio-b.txt
+  sha256sum envio-a.txt envio-b.txt
+  cat huella-aprobada.txt
+  diff -u envio-a.txt envio-b.txt
+
+Anota cuál coincide con la huella aprobada y qué artículo cambió.
+Comprueba tu conclusión con: python3 aula.py comprobar envio
+Una huella permite comparar contenido. Para confiar en la referencia,
+también importa quién te entregó la huella aprobada.
+
+02 | Una nota que solo tú puedas leer                         5 min | local
+Crea un archivo de práctica, sin información personal:
+  echo 'Entrega del laboratorio' > mi-nota.txt
+  chmod 644 mi-nota.txt
+  ls -l mi-nota.txt
+
+Lee los permisos de dueño, grupo y otros. Ahora retira el permiso de
+lectura a grupo y otros, conservando la lectura y escritura del dueño:
+  chmod go-r mi-nota.txt
+  python3 aula.py comprobar permisos
+
+El resultado esperado es 600. ¿Qué representa cada una de las tres cifras?
+
+03 | La copia que falló de madrugada                           8 min | local
+Abre el registro ficticio con less eventos.log. Dos tareas fallaron.
+Solo una terminó sin recuperarse. Identifica el equipo y la hora del
+último éxito de ese equipo. Prueba estos dos filtros:
+  grep FALLO eventos.log
+  grep equipo=norte eventos.log
+
+Guarda dos líneas en tu bitácora: qué ocurrió y qué evidencia lo indica.
+Comprueba tu respuesta con: python3 aula.py comprobar registro
+
+04 | El pasaporte de una web                             5 min | Internet
+  python3 aula.py certificado
+
+Se abre una conexión TLS con www.debian.org. Python comprueba la cadena
+de confianza y el nombre del sitio usando las autoridades de la distro.
+Localiza el emisor, la fecha de caducidad y la versión de TLS. Anota por
+qué la fecha de caducidad puede cambiar en una visita futura. El candado
+protege la conexión: ¿te dice si todo el contenido es correcto?
+
+05 | ¿Firmó Debian este índice?                          7 min | Internet
+  python3 aula.py firma
+
+Descarga el índice firmado de Debian 13 desde deb.debian.org. GnuPG lo
+verifica con el llavero oficial incluido en Debian. Después se cambia
+un byte de una copia temporal y se repite la comprobación. Predice los
+dos resultados antes de ejecutar el ejercicio. Para aprobar deben salir:
+firma original válida y copia modificada rechazada.
+El ensayo usa datos públicos y no modifica tus llaves ni instala paquetes.
+
+Si una práctica en línea falla, revisa la conexión y la fecha del reloj.
+Las tres primeras prácticas se pueden completar sin conexión.

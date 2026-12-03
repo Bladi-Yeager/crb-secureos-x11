@@ -1,0 +1,70 @@
+#!/usr/bin/python3
+"""Instala un lote del catálogo de CRB utilizando índices y paquetes firmados."""
+import os
+import subprocess
+import sys
+import tempfile
+import urllib.request
+from pathlib import Path
+
+BASE = Path("/usr/share/crb-centro")
+CHROME = "google-chrome-stable"
+GOOGLE_FPR = "EB4C1BFD4F042F6DDDCCEC917721F63BD38B4796"
+DEBIAN_KEY = "/usr/share/keyrings/debian-archive-keyring.gpg"
+
+def clave_google():
+    with tempfile.TemporaryDirectory(prefix="crb-gpg-") as temp:
+        clave = Path(temp, "google.asc")
+        with urllib.request.urlopen("https://dl.google.com/linux/linux_signing_key.pub", timeout=25) as respuesta:
+            clave.write_bytes(respuesta.read(2000000))
+        gpg = ["gpg", "--homedir", temp, "--batch"]
+        subprocess.run([*gpg, "--import", str(clave)], check=True)
+        datos = subprocess.check_output([*gpg, "--with-colons", "--fingerprint", GOOGLE_FPR], text=True)
+        if not any(fila.startswith("fpr:") and fila.split(":")[9] == GOOGLE_FPR for fila in datos.splitlines()):
+            raise ValueError("La clave recibida no coincide con la publicada por Google.")
+        exportada = subprocess.check_output([*gpg, "--export", GOOGLE_FPR])
+        if not exportada:
+            raise ValueError("No se pudo verificar la clave de Google.")
+        destino = Path("/usr/share/keyrings/crb-google.gpg")
+        with tempfile.NamedTemporaryFile(dir=destino.parent, delete=False) as f:
+            f.write(exportada)
+            os.fchmod(f.fileno(), 0o644)
+        os.replace(f.name, destino)
+    return "deb [arch=amd64 signed-by=/usr/share/keyrings/crb-google.gpg] https://dl.google.com/linux/chrome/deb/ stable main"
+
+def main():
+    paquetes = list(dict.fromkeys(sys.argv[1:]))
+    permitidos = {fila.split("\t")[0] for fila in (BASE/"catalogo.tsv").read_text().splitlines()}
+    if not paquetes or not set(paquetes) <= permitidos:
+        sys.exit("Elige las aplicaciones desde el catálogo CRB.")
+    if os.geteuid() != 0:
+        sys.exit("Se necesita autorización de administrador para instalar.")
+    os.environ["DEBIAN_FRONTEND"] = "noninteractive"
+    repos = [
+        f"deb [signed-by={DEBIAN_KEY}] https://deb.debian.org/debian trixie main",
+        f"deb [signed-by={DEBIAN_KEY}] https://deb.debian.org/debian trixie-updates main",
+        f"deb [signed-by={DEBIAN_KEY}] https://security.debian.org/debian-security trixie-security main"
+    ]
+    if CHROME in paquetes:
+        print("Verificando la clave de Google para Chrome…", flush=True)
+        repos.append(clave_google())
+    with tempfile.NamedTemporaryFile(mode="w", suffix=".list", dir="/run") as lista:
+        lista.write("\n".join(repos)+"\n")
+        lista.flush()
+        os.fchmod(lista.fileno(), 0o644)
+        apt = ["apt-get", "-o", "Dir::Etc::sourcelist="+lista.name, "-o", "Dir::Etc::sourceparts=-",
+               "-o", "APT::Get::List-Cleanup=false", "-o", "Acquire::Languages=none",
+               "-o", "Acquire::Retries=1", "-o", "Acquire::https::Timeout=25",
+               "-o", "DPkg::Lock::Timeout=30", "-o", "Dpkg::Use-Pty=0"]
+        print("Actualizando el catálogo firmado…", flush=True)
+        subprocess.run([*apt, "-o", "APT::Update::Error-Mode=any", "update"], check=True)
+        print("Descargando e instalando la selección…", flush=True)
+        subprocess.run([*apt, "--no-remove", "--no-install-recommends", "-y",
+                        "-o", "Dpkg::Options::=--force-confold", "install", *paquetes], check=True)
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError, subprocess.CalledProcessError) as exc:
+        print(f"Instalación interrumpida. {exc}", file=sys.stderr)
+        sys.exit(1)

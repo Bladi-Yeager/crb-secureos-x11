@@ -1,0 +1,9 @@
+{
+  "layer": "top", "position": "bottom", "height": 29,
+  "modules-left": ["hyprland/workspaces"],
+  "modules-right": ["custom/apps", "custom/ajustes", "clock"],
+  "hyprland/workspaces": {"format": "{id}", "on-click": "activate"},
+  "custom/apps": {"format": "Aplicaciones", "on-click": "foot /usr/local/lib/crb-secureos/crb-centro"},
+  "custom/ajustes": {"format": "Ajustes", "on-click": "crb-ajustes-wayland"},
+  "clock": {"format": "{:%d/%m  %H:%M}", "tooltip-format": "{:%A %d de %B}"}
+}

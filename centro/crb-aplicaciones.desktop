@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Centro de aplicaciones CRB
+Comment=Seleccionar e instalar varias aplicaciones
+Exec=terminal-crb -e /usr/local/lib/crb-secureos/crb-centro
+Icon=system-software-install
+Terminal=false
+Categories=System;PackageManager;

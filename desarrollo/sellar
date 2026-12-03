@@ -1,0 +1,31 @@
+#!/bin/bash
+set -euo pipefail
+root=$(realpath "${1:?Falta la raíz aislada}")
+wm=${2:?Falta el WM}
+src=$(cd "$(dirname "$0")/.." && pwd)
+test "$root" != / && test -d "$root/var/lib/dpkg"
+install -d "$root/opt/crb" "$root/etc/crb-secureos"
+cp -a "$src/desarrollo" "$root/opt/crb/"
+install -m0755 "$src/dev-setup.sh" "$root/opt/crb/dev-setup.sh"
+if [ -f "$src/LEEME.txt" ]; then install -m0644 "$src/LEEME.txt" "$root/etc/skel/LEEME.txt"; fi
+printf '%s\n' "$wm" >"$root/etc/crb-secureos/variante"
+sed -i 's/1\.2/1.3/g' "$root/usr/share/crb-secureos/os-release" "$root/etc/issue"
+install -Dm0755 "$src/desarrollo/instalador-disco" "$root/usr/share/calamares/helpers/calamares-bootloader-config"
+if [ ! -e "$root/etc/default/grub" ]; then install -m0644 "$root/usr/share/grub/default/grub" "$root/etc/default/grub"; fi
+touch "$root/etc/resolv.conf"
+truncate -s0 "$root/etc/resolv.conf"
+
+install -Dm0755 "$src/desarrollo/crb-instalar" "$root/usr/local/bin/crb-instalar"
+if [[ "$wm" = hyprland ]]; then
+    install -Dm0755 "$src/desarrollo/hypr/crb-greetd-config" "$root/usr/local/bin/crb-greetd-config"
+fi
+# Los paquetes opcionales de Debian Live pueden faltar en una imagen mínima.
+# APT sin índices puede retirar por nombre exactamente lo que figura en dpkg.
+config="$root/etc/calamares/modules/packages.conf"
+printf '%s\n' 'backend: apt' 'operations:' '  - remove:' > "$config"
+for pkg in live-boot live-boot-initramfs-tools live-config live-config-systemd calamares-settings-debian; do
+    if [[ "$(chroot "$root" dpkg-query -W -f='${db:Status-Status}' "$pkg" 2>/dev/null || true)" = installed ]]; then
+        printf "      - '%s'\n" "$pkg" >> "$config"
+    fi
+done
+test -s "$root/var/cache/cracklib/cracklib_dict.pwd"

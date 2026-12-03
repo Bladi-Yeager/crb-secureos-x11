@@ -1,0 +1,12 @@
+[Unit]
+Description=Preparar los datos locales de CRB al arrancar
+After=local-fs.target
+Before=mariadb.service postgresql.service crb-db-demostracion.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/crb-db-preparar
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

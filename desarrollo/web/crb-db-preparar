@@ -1,0 +1,18 @@
+#!/bin/sh
+set -eu
+if [ ! -s /var/lib/phpmyadmin/blowfish_secret.inc.php ]; then
+    tmp=$(mktemp /var/lib/phpmyadmin/.crb-secret.XXXXXX)
+    php -r 'printf("<?php\n\$cfg[%s] = %s;\n", var_export("blowfish_secret", true), var_export(bin2hex(random_bytes(16)), true));' > "$tmp"
+    chown root:www-data "$tmp"
+    chmod 0640 "$tmp"
+    mv "$tmp" /var/lib/phpmyadmin/blowfish_secret.inc.php
+fi
+install -d -o mysql -g mysql -m 0750 /var/lib/mysql
+if [ ! -d /var/lib/mysql/mysql ]; then
+    mariadb-install-db --user=mysql --datadir=/var/lib/mysql --auth-root-authentication-method=socket --skip-test-db
+fi
+version=$(find /usr/lib/postgresql -path '*/bin/initdb' | sort -V | tail -1 | cut -d/ -f5)
+test -n "$version"
+if [ ! -f "/etc/postgresql/$version/main/postgresql.conf" ]; then
+    pg_createcluster "$version" main --locale=C.UTF-8 --encoding=UTF8
+fi

@@ -1,0 +1,15 @@
+#!/bin/bash
+# Calamares llama al helper desde el sistema live tras montar el destino.
+set -euo pipefail
+mapfile -t raices < <(findmnt -rn -t proc -o TARGET | sed -n 's@^\(/tmp/calamares-[^/]*/\|/tmp/calamares-root-[^/]*/\)proc$@\1@p')
+if (( ${#raices[@]} != 1 )); then echo 'Destino de Calamares ambiguo.' >&2; exit 1; fi
+target=${raices[0]%/}
+test -f "$target/etc/os-release" && mountpoint -q "$target"
+if [ ! -f "$target/etc/default/grub" ]; then cp "$target/usr/share/grub/default/grub" "$target/etc/default/grub"; fi
+if [ -e /sys/firmware/efi ]; then platform=x86_64-efi; else platform=i386-pc; fi
+test -e "$target/usr/lib/grub/$platform/modinfo.sh"
+# GRUB se instala en el módulo bootloader y genera su menú al final.
+if [ -f "$target/etc/crb-secureos/variante" ] && grep -qx hyprland "$target/etc/crb-secureos/variante"; then
+    systemctl --root="$target" disable lightdm.service
+    systemctl --root="$target" enable --force greetd.service
+fi

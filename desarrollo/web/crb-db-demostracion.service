@@ -1,0 +1,13 @@
+[Unit]
+Description=Preparar y comprobar las dos bases del laboratorio CRB
+Requires=crb-db-preparar.service mariadb.service postgresql.service
+After=crb-db-preparar.service mariadb.service postgresql.service
+Before=apache2.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/crb-db-demostracion
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

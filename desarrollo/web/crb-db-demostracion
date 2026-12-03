@@ -1,0 +1,28 @@
+#!/bin/sh
+set -eu
+# En un arranque live sin clúster previo, el generador de systemd ya se ejecutó.
+version=$(pg_lsclusters --no-header | awk '$2=="main"{print $1;exit}')
+if ! pg_ctlcluster "$version" main status >/dev/null 2>&1; then
+    pg_ctlcluster --skip-systemctl-redirect "$version" main start
+fi
+mariadb --protocol=socket <<'SQL'
+CREATE DATABASE IF NOT EXISTS crb_demo;
+CREATE TABLE IF NOT EXISTS crb_demo.crb_estado (id INT PRIMARY KEY, valor VARCHAR(30) NOT NULL);
+INSERT IGNORE INTO crb_demo.crb_estado VALUES (1,'listo');
+CREATE USER IF NOT EXISTS 'www-data'@'localhost' IDENTIFIED VIA unix_socket;
+GRANT SELECT ON crb_demo.crb_estado TO 'www-data'@'localhost';
+SQL
+sql_pg() { runuser -u postgres -- psql -X -v ON_ERROR_STOP=1 "$@"; }
+if ! sql_pg -d postgres -Atc "SELECT 1 FROM pg_roles WHERE rolname='www-data'" | grep -qx 1; then
+    runuser -u postgres -- createuser --no-superuser --no-createdb --no-createrole www-data
+fi
+if ! sql_pg -d postgres -Atc "SELECT 1 FROM pg_database WHERE datname='crb_demo'" | grep -qx 1; then
+    runuser -u postgres -- createdb crb_demo
+fi
+sql_pg -d crb_demo <<'SQL'
+CREATE TABLE IF NOT EXISTS public.crb_estado (id integer PRIMARY KEY, valor text NOT NULL);
+INSERT INTO public.crb_estado VALUES (1,'listo') ON CONFLICT (id) DO NOTHING;
+GRANT CONNECT ON DATABASE crb_demo TO "www-data";
+GRANT USAGE ON SCHEMA public TO "www-data";
+GRANT SELECT ON public.crb_estado TO "www-data";
+SQL

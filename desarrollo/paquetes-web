@@ -1,0 +1,2 @@
+apache2 libapache2-mod-php php-cli php-mysql php-pgsql php-curl php-gd php-mbstring php-xml
+mariadb-server postgresql phpmyadmin composer nodejs npm curl

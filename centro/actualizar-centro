@@ -1,0 +1,19 @@
+#!/usr/bin/python3
+import os
+import stat
+import sys
+import tempfile
+from pathlib import Path
+config = Path(sys.argv[1])
+if config.is_symlink() or not config.is_file():
+    sys.exit(0)
+datos = config.read_text()
+if 'status_command i3blocks -c /etc/crb-secureos/barra.conf' not in datos or '\nbar {\n' not in datos:
+    sys.exit(0)
+if any(line.lstrip().startswith("bindsym $mod+a ") for line in datos.splitlines()):
+    sys.exit(0)
+datos = datos.replace('\nbar {\n','\nbindsym $mod+a exec --no-startup-id terminal-crb -e /usr/local/lib/crb-secureos/crb-centro\n\nbar {\n',1)
+with tempfile.NamedTemporaryFile('w',dir=config.parent,delete=False) as tmp:
+    tmp.write(datos)
+    os.fchmod(tmp.fileno(),stat.S_IMODE(config.stat().st_mode))
+os.replace(tmp.name,config)

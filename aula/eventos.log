@@ -1,0 +1,6 @@
+01:00 equipo=norte copia=diaria OK
+01:05 equipo=sur copia=diaria FALLO causa=red
+01:10 equipo=norte copia=diaria OK
+01:12 equipo=sur copia=diaria OK
+01:20 equipo=norte copia=diaria FALLO causa=espacio
+01:30 equipo=sur copia=diaria OK

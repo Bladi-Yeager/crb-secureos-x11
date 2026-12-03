@@ -1,0 +1,1 @@
+/usr/local/lib/crb-secureos/actualizar-centro "${XDG_CONFIG_HOME:-$HOME/.config}/i3/config" || :

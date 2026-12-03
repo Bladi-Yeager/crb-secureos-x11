@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+action=$(printf '%s\n' 'Red y conexiones' 'Ver pantallas y resolución' 'Editar atajos' | fuzzel --dmenu --prompt 'Ajustes > ') || exit 0
+case "$action" in
+ 'Red y conexiones') exec foot nmtui;;
+ 'Ver pantallas y resolución') exec foot sh -c 'hyprctl monitors | less';;
+ 'Editar atajos') exec foot nano "$HOME/.config/hypr/hyprland.lua";;
+esac

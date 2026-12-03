@@ -1,0 +1,9 @@
+# Xsession carga este archivo antes de iniciar i3.
+export XCURSOR_THEME="${XCURSOR_THEME:-Adwaita}"
+export XCURSOR_SIZE="${XCURSOR_SIZE:-32}"
+crb_config="${XDG_CONFIG_HOME:-$HOME/.config}/i3/config"
+if [ -f "$crb_config" ] && [ ! -L "$crb_config" ] && [ -w "$crb_config" ] &&
+   grep -Fqx 'exec_always --no-startup-id xsetroot -bg '\''#0d1923'\'' -fg '\''#172b38'\'' -bitmap "$HOME/.config/i3/fondo.xbm"' "$crb_config"; then
+    sed -i '/^exec_always --no-startup-id xsetroot .*fondo\.xbm"$/c\exec_always --no-startup-id /usr/local/bin/crb-fondo' "$crb_config"
+fi
+unset crb_config

@@ -1,0 +1,12 @@
+# Conservar las preferencias personales al actualizar el nombre de la terminal.
+crb_fish="${XDG_CONFIG_HOME:-$HOME/.config}/fish/config.fish"
+crb_i3="${XDG_CONFIG_HOME:-$HOME/.config}/i3/config"
+if [ -f "$crb_fish" ] && [ ! -L "$crb_fish" ] && [ -w "$crb_fish" ] &&
+   grep -Fq "printf 'Terminal CRB'" "$crb_fish"; then
+    sed -i "s/^\([[:space:]]*printf \)'Terminal CRB'$/\1'KeyFox'/" "$crb_fish"
+fi
+if [ -f "$crb_i3" ] && [ ! -L "$crb_i3" ] && [ -w "$crb_i3" ] &&
+   grep -Fqx 'set $ws1 "1:Terminal CRB"' "$crb_i3"; then
+    sed -i 's/^set \$ws1 "1:Terminal CRB"$/set $ws1 "1:KeyFox"/' "$crb_i3"
+fi
+unset crb_fish crb_i3

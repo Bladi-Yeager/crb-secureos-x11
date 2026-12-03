@@ -1,0 +1,34 @@
+#!/bin/bash
+set -euo pipefail
+cache=${CRB_VENDOR:-/var/cache/crb-desarrollo}
+mkdir -p "$cache"
+obtener() {
+    local url=$1 name=$2
+    if [ ! -f "$cache/$name" ]; then
+        curl --fail --location --retry 3 "$url" -o "$cache/$name.part"
+        mv "$cache/$name.part" "$cache/$name"
+    fi
+}
+obtener https://registry.npmjs.org/opencode-linux-x64-baseline/-/opencode-linux-x64-baseline-1.19.6.tgz opencode.tgz
+obtener https://github.com/sxyazi/yazi/releases/download/v26.9.1/yazi-x86_64-unknown-linux-gnu.zip yazi.zip
+obtener https://github.com/VSCodium/vscodium/releases/download/1.143.17232/codium_1.143.17232_amd64.deb codium.deb
+cd "$cache"
+printf '%s\n' 'a02fe91d3304294048c681f010f1100856872a4e98ecf6927328e888d40a6ad2  yazi.zip' '988330df203f4d2dbfb9ee0052a0356a27af7c0a2a7ff606424c531ae4a7b538  codium.deb' | sha256sum -c -
+test "$(openssl dgst -sha512 -binary opencode.tgz | base64 -w0)" = '514i1cj8ZGcgQKXg3EqAe2YVV5ID7EK3u6LuIqsSPhpVnWDwWjiJejYzhOWHbRMYpfbVbt6DHabs9BUbwHn7zg=='
+staging=$(mktemp -d)
+trap 'rm -f -- "$staging/opencode" "$staging/yazi" "$staging/ya"; rmdir "$staging"' EXIT
+tar -xzOf opencode.tgz package/bin/opencode > "$staging/opencode"
+for name in yazi ya; do unzip -p yazi.zip "*/$name" >"$staging/$name"; done
+for name in opencode yazi ya; do test -s "$staging/$name"; install -m0755 "$staging/$name" /usr/local/bin/; done
+printf '%s\n' 'codium codium/add-microsoft-repo boolean false' 'codium codium/add-vscodium-repo boolean false' | debconf-set-selections
+apt-get -qy --no-install-recommends install "$cache/codium.deb"
+install -d /etc/xdg/nvim
+cat >/etc/xdg/nvim/init.lua <<'EOF'
+vim.opt.number = true
+vim.opt.expandtab = true
+vim.opt.shiftwidth = 4
+vim.opt.tabstop = 4
+vim.opt.ignorecase = true
+vim.opt.smartcase = true
+vim.opt.mouse = ""
+EOF

@@ -1,0 +1,2 @@
+# Actualizar perfiles persistentes creados con la barra original de CRB.
+/usr/local/lib/crb-secureos/actualizar-barra "${XDG_CONFIG_HOME:-$HOME/.config}/i3/config" || :

@@ -1,0 +1,13 @@
+#!/bin/bash
+set -eu
+for servicio in mariadb postgresql apache2; do
+    systemctl is-active --quiet "$servicio" || { echo "$servicio pendiente"; exit 1; }
+done
+for modulo in mysqli pdo_mysql pgsql pdo_pgsql curl gd mbstring xml; do
+    php -r "exit(extension_loaded('$modulo') ? 0 : 1);" || { echo "Falta PHP $modulo"; exit 1; }
+done
+pagina=$(curl -fsS --retry 4 --retry-connrefused --max-time 15 http://127.0.0.1/)
+test "$(grep -o '<td>Correcta</td>' <<< "$pagina" | wc -l)" -eq 2
+admin=$(curl -fsSL --max-time 15 http://127.0.0.1/phpmyadmin/)
+grep -qi 'phpmyadmin' <<< "$admin"
+printf '%s\n' 'Apache y PHP activos' 'MariaDB y PostgreSQL respondieron a PHP' 'phpMyAdmin accesible en http://localhost/phpmyadmin/'

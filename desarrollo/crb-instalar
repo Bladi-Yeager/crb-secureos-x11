@@ -1,0 +1,13 @@
+#!/bin/sh
+set -eu
+grep -qw boot=live /proc/cmdline || { echo 'Inicia la ISO en modo live para usar Calamares.' >&2; exit 1; }
+if [ "$(id -u)" = 0 ]; then exec env QT_QPA_PLATFORM=xcb /usr/bin/calamares; fi
+if [ "${XDG_SESSION_TYPE:-}" = wayland ] || [ -n "${WAYLAND_DISPLAY:-}" ]; then
+    # Xwayland acepta al usuario de la sesión. Calamares también necesita
+    # acceso como root durante la instalación, igual que el lanzador de Debian.
+    if ! xhost | grep -Fqi 'SI:localuser:root'; then
+        xhost +si:localuser:root >/dev/null
+        trap 'xhost -si:localuser:root >/dev/null' EXIT
+    fi
+fi
+sudo --preserve-env=DISPLAY,XAUTHORITY,LANG,LANGUAGE env QT_QPA_PLATFORM=xcb /usr/bin/calamares

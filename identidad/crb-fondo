@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+cursor=/usr/share/icons/Adwaita/cursors/left_ptr
+xsetroot -xcf "$cursor" 32 || xsetroot -cursor_name left_ptr
+exec xwallpaper --zoom /usr/share/backgrounds/crb-secureos/escritorio.png
